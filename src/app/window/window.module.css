@@ -1,0 +1,287 @@
+.page {
+  --ink: #10100f;
+  --paper: #efefe9;
+  min-height: 100svh;
+  overflow: hidden;
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.revealStage {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(18rem, 1fr) auto auto;
+  min-height: 100svh;
+  align-items: end;
+  gap: 1.5rem;
+  padding: clamp(1rem, 2.4vw, 2.5rem);
+  padding-top: 5.5rem;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.revealStage::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(90deg, rgb(16 16 15 / 4%) 1px, transparent 1px),
+    linear-gradient(rgb(16 16 15 / 4%) 1px, transparent 1px);
+  background-size: 5px 5px;
+  content: "";
+  opacity: 0.55;
+}
+
+.currentSiteLink,
+.replayButton {
+  position: absolute;
+  top: clamp(1rem, 2.4vw, 2.5rem);
+  border: 1px solid currentColor;
+  border-radius: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-decoration: none;
+  text-transform: uppercase;
+  transition: background-color 140ms linear, color 140ms linear;
+}
+
+.currentSiteLink {
+  left: clamp(1rem, 2.4vw, 2.5rem);
+  padding: 0.7rem 0.8rem;
+}
+
+.replayButton {
+  right: clamp(1rem, 2.4vw, 2.5rem);
+  padding: 0.7rem 0.8rem;
+  cursor: pointer;
+}
+
+.currentSiteLink:hover,
+.currentSiteLink:focus-visible,
+.replayButton:hover,
+.replayButton:focus-visible {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.currentSiteLink:focus-visible,
+.replayButton:focus-visible,
+.skipButton:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.brandName {
+  min-width: 0;
+  margin: 0 0 -0.06em;
+  font-size: clamp(4rem, 16vw, 14rem);
+  font-weight: 400;
+  letter-spacing: -0.025em;
+  line-height: 0.82;
+}
+
+.prototypeNote {
+  justify-self: end;
+  width: min(18rem, 42vw);
+  margin: 0;
+  font-size: 0.625rem;
+  letter-spacing: 0.08em;
+  line-height: 1.45;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.loader {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  min-height: 100svh;
+  padding: clamp(1rem, 2.4vw, 2.5rem);
+  overflow: hidden;
+  background: var(--ink);
+  color: #f7f6ef;
+  clip-path: inset(0 0 0 0);
+  transition: clip-path 520ms cubic-bezier(0.76, 0, 0.24, 1);
+}
+
+.loader::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(90deg, rgb(247 246 239 / 2.5%) 1px, transparent 1px),
+    linear-gradient(rgb(247 246 239 / 2.5%) 1px, transparent 1px);
+  background-size: 5px 5px;
+  content: "";
+  pointer-events: none;
+}
+
+.loaderExiting {
+  clip-path: inset(0 0 100% 0);
+}
+
+.loaderComplete {
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.loaderMeta,
+.loaderFooter {
+  display: grid;
+  align-items: center;
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.loaderMeta {
+  grid-template-columns: 1fr auto;
+}
+
+.loaderFooter {
+  grid-template-columns: auto minmax(5rem, 1fr) auto;
+  gap: 1.25rem;
+}
+
+.word {
+  display: grid;
+  align-self: center;
+  justify-self: center;
+  width: min(94vw, 1600px);
+  height: clamp(6rem, 16vw, 16rem);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  overflow: visible;
+}
+
+.glyphCell {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  place-items: center;
+}
+
+.glyph {
+  position: absolute;
+  display: block;
+  color: #f7f6ef;
+  font-size: clamp(4.75rem, 13.6vw, 14rem);
+  letter-spacing: -0.07em;
+  line-height: 0.72;
+  text-align: center;
+  transform: translateY(var(--glyph-shift-y)) rotate(var(--glyph-tilt)) scaleX(var(--glyph-scale-x)) scaleY(var(--glyph-scale-y));
+  transform-origin: 50% 54%;
+  white-space: nowrap;
+  will-change: transform;
+}
+
+.wordSettled .glyph {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), filter 260ms ease-out;
+}
+
+.progressTrack {
+  display: block;
+  height: 1px;
+  overflow: hidden;
+  background: rgb(247 246 239 / 24%);
+}
+
+.progressTrack span {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: currentColor;
+  transform-origin: left;
+}
+
+.skipButton {
+  position: absolute;
+  right: clamp(1rem, 2.4vw, 2.5rem);
+  bottom: clamp(2.8rem, 4.8vw, 4.5rem);
+  border: 0;
+  border-bottom: 1px solid currentColor;
+  border-radius: 0;
+  padding: 0 0 0.18rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.625rem;
+  letter-spacing: 0.12em;
+  line-height: 1;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.screenReaderOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 700px) {
+  .loaderMeta,
+  .loaderFooter,
+  .currentSiteLink,
+  .replayButton,
+  .prototypeNote,
+  .skipButton {
+    font-size: 0.5625rem;
+  }
+
+  .loaderFooter {
+    grid-template-columns: auto minmax(4rem, 1fr);
+    gap: 0.75rem;
+  }
+
+  .loaderFooter > :last-child {
+    display: none;
+  }
+
+  .word {
+    width: 94vw;
+    height: clamp(5.5rem, 22vw, 8rem);
+  }
+
+  .glyph {
+    font-size: clamp(3.8rem, 16vw, 6rem);
+  }
+
+  .skipButton {
+    bottom: 2.65rem;
+  }
+
+  .brandName {
+    font-size: clamp(4rem, 25vw, 8rem);
+  }
+
+
+  .prototypeNote {
+    justify-self: start;
+    width: 100%;
+    text-align: left;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loader {
+    display: none;
+  }
+
+  .currentSiteLink,
+  .replayButton,
+  .wordSettled .glyph {
+    animation: none;
+    transition: none;
+  }
+}
