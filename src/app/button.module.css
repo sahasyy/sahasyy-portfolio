@@ -1,0 +1,7 @@
+/* One button for the whole sheet ("Send a note", "Claim stub"): white paper, accent ink, a soft printed edge. */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 20px; border: 0; border-radius: 9px; font: 600 14.5px/1 var(--font-sans), sans-serif; letter-spacing: -.01em; color: #2e6fff; background: linear-gradient(#fff 30%, #edf2ff); box-shadow: inset 0 0 0 1px rgba(43, 104, 238, .2), inset 0 1px #fff, inset 0 -1px rgba(43, 104, 238, .12), 0 1px 2px rgba(10, 12, 16, .18), 0 10px 24px -12px rgba(10, 12, 16, .45); text-decoration: none; cursor: pointer; transition: box-shadow .2s ease, transform .12s ease, opacity .2s ease; }
+.btn:hover { color: #2e6fff; box-shadow: inset 0 0 0 1px rgba(43, 104, 238, .32), inset 0 1px #fff, inset 0 -1px rgba(43, 104, 238, .16), 0 2px 4px rgba(10, 12, 16, .16), 0 14px 28px -12px rgba(10, 12, 16, .5); }
+.btn:active { transform: translateY(.5px); box-shadow: inset 0 0 0 1px rgba(43, 104, 238, .3), inset 0 1px 2px rgba(10, 12, 16, .08), 0 1px 1px rgba(10, 12, 16, .12); }
+.btn:focus-visible { outline: 2px solid #2e6fff; outline-offset: 3px; }
+.btn:disabled { cursor: default; }
+.btn svg { flex-shrink: 0; }

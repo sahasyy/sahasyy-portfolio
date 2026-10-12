@@ -23,11 +23,6 @@ button { cursor: pointer; }
 button:disabled { cursor: default; }
 img, svg { max-width: 100%; }
 a { color: inherit; }
-/* The page draws its own scrollbar (SheetChrome.tsx) wherever there is a mouse. */
-@media (hover: hover) and (min-width: 761px) {
-  html { scrollbar-width: none; }
-  html::-webkit-scrollbar { display: none; }
-}
 ::selection { background: #c6d5ff; color: #141821; }
 :focus-visible { outline: 2px solid #3666f6; outline-offset: 5px; }
 @media (prefers-reduced-motion: reduce) {

@@ -1,0 +1,202 @@
+/*
+ * The visitor stub: a ticket on its own ruled strip of the sheet, a guilloché rosette under it,
+ * and (with a mouse on a wide screen) a drafting study of its spring drawn behind.
+ * Motion arrives as custom properties written once a frame by Stub.tsx; the defaults below are the paper at rest.
+ */
+.stub {
+  --lead: 32px;
+  --rx: 0deg; --ry: 0deg; --gx: 0; --gy: 0; --tilt: 0;
+  --mx: 50%; --my: 50%; --ang: 315deg; --lit: 0; --hov: 0; --sx: 0; --sy: 14;
+  position: relative; isolation: isolate; overflow: clip;
+  display: flex; flex-direction: column; align-items: center;
+  padding: var(--lead) 0 32px;
+  border-top: 1px solid rgba(16, 20, 28, .1);
+  /* The vanishing point sits on the paper's centre, so a lean reads the same on every edge. */
+  perspective: 800px; perspective-origin: 50% calc(var(--lead) + 146px);
+  transition: opacity .7s cubic-bezier(.2, .7, .2, 1), transform .7s cubic-bezier(.2, .7, .2, 1);
+}
+.stub[data-entrance="pending"] { opacity: 0; transform: translateY(14px); transition: none; }
+@media (min-width: 900px) {
+  .stub { --lead: clamp(32px, calc(32px + (100vw - 900px) * .32), 96px); padding-bottom: clamp(32px, calc(32px + (100vw - 900px) * .08), 48px); }
+}
+/* The full lead only where the drawing is shown: its reach box and label sit above the paper. */
+@media (hover: hover) and (pointer: fine) and (min-width: 1100px) {
+  .stub { --lead: 184px; }
+}
+
+/* Ruled paper, drifting a few pixels against the tilt. */
+.stub::before {
+  content: ""; position: absolute; inset: -4px 0; z-index: -3; pointer-events: none;
+  background: repeating-linear-gradient(rgba(10, 12, 16, .03) 0 1px, transparent 1px 4px);
+  transform: translateY(calc(var(--gy) * -3px));
+}
+
+/* The rosette, lit by a spotlight that leans the way the paper does. */
+.stub[data-ready]::after {
+  content: ""; position: absolute; z-index: -2; pointer-events: none;
+  left: calc(50% - 310px); top: calc(var(--lead) + 146px - 310px); width: 620px; height: 620px;
+  background: var(--rosette) center / 100% 100% no-repeat;
+  opacity: calc(.12 + .25 * var(--tilt));
+  transform: translate(calc(var(--gx) * -26px), calc(var(--gy) * -26px)) rotate(calc(var(--gx) * 9deg)) scale(calc(1 + .04 * var(--tilt)));
+  -webkit-mask: radial-gradient(circle 190px at calc(50% + var(--gx) * 140px) calc(50% + var(--gy) * 140px), #000 30%, transparent);
+  mask: radial-gradient(circle 190px at calc(50% + var(--gx) * 140px) calc(50% + var(--gy) * 140px), #000 30%, transparent);
+  animation: arrive .9s ease both;
+  will-change: transform;
+}
+@media (hover: none) and (pointer: coarse) {
+  .stub[data-ready]::after { opacity: calc(.28 + .5 * var(--tilt)); }
+}
+@keyframes arrive { from { opacity: 0; } }
+
+/* ---- The drawing ---- */
+.drawing {
+  position: absolute; top: 0; left: 0; z-index: -1; max-width: none; overflow: visible; pointer-events: none;
+  color: #2e6fff; font: 9.5px var(--font-mono), monospace; letter-spacing: .06em;
+  opacity: .5; transition: opacity .3s ease;
+}
+.stub[data-held] .drawing { opacity: 1; }
+.lines { fill: none; stroke: currentColor; stroke-width: 1; opacity: .6; }
+.text { fill: currentColor; }
+.head { opacity: .6; text-transform: uppercase; letter-spacing: .1em; }
+.key, .unit { opacity: .6; }
+.unit { font-size: 8px; }
+.read { white-space: pre; }
+.live { fill: none; stroke: currentColor; stroke-width: 1; opacity: .35; transition: opacity .3s ease; }
+.stub[data-held] .live { opacity: 1; }
+.dot { fill: currentColor; stroke: none; }
+@media not all and (hover: hover) and (pointer: fine) and (min-width: 1100px) {
+  .drawing { display: none; }
+}
+
+/* ---- The ticket ---- */
+.ticket {
+  position: relative; flex: none; width: 236px; height: 292px;
+  transform: rotate(-2deg) rotateX(var(--rx)) rotateY(var(--ry));
+  /* A filter rather than a box-shadow so the shadow keeps the notches. It sits on this unmasked
+     parent because the paper's mask would otherwise clip it away. */
+  filter:
+    drop-shadow(0 1px 1px rgba(10, 12, 16, calc(.28 + .02 * var(--hov))))
+    drop-shadow(calc(var(--sx) * (.6 + .2 * var(--hov)) * 1px) calc(var(--sy) * (.8 + .2 * var(--hov)) * 1px) calc((12 + 6 * var(--hov)) * 1px) rgba(10, 12, 16, calc(.22 + .08 * var(--hov))));
+  will-change: transform;
+}
+.paper {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 6px;
+  background: #f7f9fc; color: #0f2f5c;
+  -webkit-mask: radial-gradient(circle at 0 150px, transparent 6px, #000 6.5px), radial-gradient(circle at 100% 150px, transparent 6px, #000 6.5px);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(circle at 0 150px, transparent 6px, #000 6.5px), radial-gradient(circle at 100% 150px, transparent 6px, #000 6.5px);
+  mask-composite: intersect;
+  animation: arrive .6s cubic-bezier(.2, .7, .2, 1) both;
+}
+
+.art { position: relative; height: 150px; overflow: hidden; background: #0b0d12; }
+/* Oversized so the parallax never shows an edge; the clamp keeps it inside that 6% margin. */
+.photo {
+  position: absolute; inset: -6%;
+  translate: clamp(-5.2%, calc((50% - var(--mx)) * .12), 5.2%) clamp(-5.2%, calc((50% - var(--my)) * .12), 5.2%);
+}
+.photo img { object-fit: cover; object-position: 50% 40%; }
+.art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(10, 30, 60, .5), rgba(10, 30, 60, .12) 34%, transparent 55%); }
+.route {
+  position: absolute; z-index: 1; top: 10px; left: 14px; right: 14px; margin: 0;
+  display: flex; justify-content: space-between; gap: 12px;
+  font: 9px/1.2 var(--font-mono), monospace; letter-spacing: .16em; text-transform: uppercase; color: #fff;
+}
+
+.body { position: relative; height: 142px; padding: 12px 24px 12px 14px; border-top: 1px dashed rgba(15, 47, 92, .35); }
+.number {
+  display: flex; align-items: baseline; gap: 7px; margin: 0 0 9px;
+  font: 700 28px/1 var(--font-sans), sans-serif; letter-spacing: -.04em; font-variant-numeric: tabular-nums;
+}
+.number small { font: 10px var(--font-mono), monospace; letter-spacing: .12em; opacity: .6; }
+.rows {
+  display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0;
+  font: 10px/1.3 var(--font-mono), monospace; letter-spacing: .06em; text-transform: uppercase;
+}
+.rows dt { opacity: .55; }
+.rows dd { min-width: 0; margin: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.note {
+  margin: 8px 0 0; white-space: nowrap;
+  font: 500 16px/1.1 var(--font-script), cursive; opacity: .8;
+  transform: rotate(-1.5deg); transform-origin: left center;
+}
+/* Microprint up the right edge. The full line runs 140px at 7px/.2em, longer than this 117px edge,
+   so it is set a size smaller to stay on the stub. */
+.issuer {
+  position: absolute; right: 6px; top: 12px; bottom: 12px;
+  writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; white-space: nowrap;
+  font: 6px/1 var(--font-mono), monospace; letter-spacing: .14em; text-transform: uppercase; color: rgba(15, 47, 92, .5);
+}
+
+.sheen, .foil, .rim, .face { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.sheen {
+  opacity: 0; transition: opacity .3s ease;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, .35) 45%, rgba(255, 255, 255, .75) 50%, rgba(255, 255, 255, .35) 55%, transparent 62%) calc(100% - var(--mx)) calc(100% - var(--my)) / 260% 260% no-repeat;
+}
+.stub[data-over] .sheen { opacity: .6; }
+.foil {
+  --a: calc(.1 + .16 * var(--tilt));
+  mix-blend-mode: screen; opacity: var(--lit);
+  background:
+    linear-gradient(calc(var(--ang) + 180deg), rgba(255, 255, 255, calc(.28 + .3 * var(--tilt))), rgba(255, 255, 255, .06) 50%, transparent 75%),
+    conic-gradient(from var(--ang) at var(--mx) var(--my), rgba(255, 122, 198, var(--a)), rgba(255, 186, 92, var(--a)), rgba(110, 231, 183, var(--a)), rgba(96, 178, 255, var(--a)), rgba(167, 139, 250, var(--a)), rgba(255, 122, 198, var(--a)));
+}
+.rim {
+  padding: 2px; opacity: .75; transition: opacity .3s ease;
+  background: conic-gradient(from var(--ang), rgba(255, 255, 255, .95), rgba(255, 255, 255, 0) 16%, rgba(15, 47, 92, 0) 38%, rgba(15, 47, 92, .14) 50%, rgba(15, 47, 92, 0) 62%, rgba(255, 255, 255, 0) 84%, rgba(255, 255, 255, .95));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.stub[data-over] .rim { opacity: 1; }
+.face { box-shadow: inset 0 1px rgba(255, 255, 255, .9), inset 0 -1px rgba(15, 47, 92, .25); }
+
+/* iOS asks before a page may read the phone's tilt; the veil is that question. */
+.veil {
+  position: absolute; inset: 0; z-index: 2; display: grid; place-items: center; padding: 28px;
+  border: 0; border-radius: inherit; cursor: pointer;
+  background: rgba(255, 255, 255, .6); -webkit-backdrop-filter: blur(10px) saturate(1.2); backdrop-filter: blur(10px) saturate(1.2);
+  color: #0f2f5c; font: 10px/1.6 var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase; text-align: center;
+}
+.veil:focus-visible { outline: 2px solid #2e6fff; outline-offset: -4px; }
+
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---- Words and the button ---- */
+.copy {
+  max-width: 320px; margin: 24px 16px 0; text-align: center; text-wrap: pretty;
+  font: 10px/1.6 var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase; color: #6b717c;
+}
+.claim { margin-top: 20px; }
+.claim[data-phase="printing"], .claim[data-phase="printing"]:active { opacity: .7; cursor: progress; transform: none; }
+.claim[data-phase="claimed"], .claim[data-phase="claimed"]:hover, .claim[data-phase="claimed"]:active {
+  cursor: default; transform: none;
+  box-shadow: inset 0 0 0 1px rgba(43, 104, 238, .16), inset 0 1px #fff, 0 1px 1px rgba(10, 12, 16, .1);
+}
+.count { margin: 12px 0 0; font: 10px/1.4 var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase; color: #9aa0aa; }
+
+/* Lives on <body> (portalled), so the font family comes in inline from the sheet. */
+.toast {
+  position: fixed; left: 50%; bottom: 28px; z-index: 80;
+  display: flex; align-items: center; gap: 8px; max-width: calc(100vw - 32px);
+  padding: 9px 14px 9px 12px; border-radius: 8px; background: #10141c; color: #fff;
+  font-family: ui-monospace, monospace; font-size: 10.5px; line-height: 1.3; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap;
+  box-shadow: 0 1px 2px rgba(10, 12, 16, .2), 0 14px 30px -12px rgba(10, 12, 16, .55);
+  pointer-events: none; opacity: 0; visibility: hidden; transform: translate(-50%, 24px) scale(.96);
+  transition: opacity .22s ease, transform .26s ease, visibility 0s linear .26s;
+}
+.toast[data-shown] { opacity: 1; visibility: visible; transform: translate(-50%, 0) scale(1); transition: opacity .28s ease, transform .5s cubic-bezier(.22, 1.4, .36, 1), visibility 0s; }
+.toast svg { flex: none; }
+.toast span { overflow: hidden; text-overflow: ellipsis; }
+
+@media print {
+  .stub { padding-block: 32px; opacity: 1; transform: none; }
+  .drawing, .claim, .count, .sheen, .foil, .rim, .veil, .stub[data-ready]::after { display: none; }
+  .ticket { transform: rotate(-2deg); filter: none; break-inside: avoid; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stub[data-entrance] { opacity: 1; transform: none; }
+  .paper, .stub[data-ready]::after { animation: none; }
+  .toast, .toast[data-shown] { transform: translate(-50%, 0); }
+}

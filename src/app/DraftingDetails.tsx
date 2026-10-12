@@ -1,9 +1,8 @@
 "use client";
 
-import Image from "./PortfolioMedia";
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
-import type { Detail } from "./portfolio-data";
-import { interests } from "./portfolio-data";
+import Image from "next/image";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { GRID, landCells, project } from "./world-grid";
 import s from "./drafting.module.css";
 
 const places = [
@@ -12,339 +11,787 @@ const places = [
   { title: "Dallas", code: "DFW", lat: 32.777, lon: -96.797, note: "Where I am now", image: "/dallas.jpg", coordinates: "32°46′37″ N 96°47′49″ W" },
 ];
 
-export function GeoLabel({ place }: { place: number }) {
-  const city = places[place];
-  return <span className={s.geo} tabIndex={0}>{city.title}<span className={s.geoTooltip} role="tooltip"><span className={s.geoImage}><Image src={city.image} alt="" fill sizes="164px" /></span><span>{city.coordinates}</span></span></span>;
-}
-
-const lifeMilestones: Record<number, string> = {
-  2003: "Born in Nagpur",
-  2024: "ACM Research. The first research team.",
-  2025: "HackUTD, Sola, and a lot of building.",
-  2026: "Machine learning at Colossal and T-Mobile.",
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+/** Stable pseudo-random in [0, 1): the same print always gets the same jitter, on the server and the client. */
+const seeded = (index: number, salt: number) => {
+  const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
+  return value - Math.floor(value);
 };
 
-export function LifeStrip() {
-  const [year, setYear] = useState(2026);
-  const [selected, setSelected] = useState<number | null>(null);
-  useEffect(() => {
-    const timer = setTimeout(() => setYear(new Date().getFullYear()), 0);
-    return () => clearTimeout(timer);
-  }, []);
-  const caption = selected === null ? "" : `${selected} · ${lifeMilestones[selected] ?? (selected > year ? "Still to be written." : selected === year ? "This chapter, right now." : "A year along the way.")}`;
-  return <div className={s.life} aria-label="The years, starting in 2003">
-    <div className={s.lifeStrip} onPointerLeave={() => setSelected(null)}>
-      {Array.from({ length: 60 }, (_, index) => {
-        const value = 2003 + index;
-        return <button key={value} className={`${s.lifeCell} ${value < year ? s.lived : ""} ${value === year ? s.living : ""} ${lifeMilestones[value] ? s.milestone : ""}`} tabIndex={value === (selected ?? year) ? 0 : -1} aria-label={`${value}${lifeMilestones[value] ? `: ${lifeMilestones[value]}` : value > year ? ": Still to be written" : ""}`} onFocus={() => setSelected(value)} onBlur={() => setSelected(null)} onPointerEnter={() => setSelected(value)} onClick={() => setSelected(value)} onKeyDown={(event) => {
-          if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-          event.preventDefault();
-          const next = event.key === "Home" ? 0 : event.key === "End" ? 59 : Math.max(0, Math.min(59, index + (event.key === "ArrowRight" ? 1 : -1)));
-          event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
-        }} />;
-      })}
-      <span className={`${s.lifeTip} ${selected !== null ? s.lifeTipOpen : ""}`} style={{ "--tip-at": `${Math.max(12, Math.min(88, ((selected ?? 2003) - 2003) / 59 * 100))}%` } as CSSProperties} role="status">{caption}</span>
-    </div>
-  </div>;
+/* ───────────────────────── Place tooltip ───────────────────────── */
+
+const BAYER = [0, 32, 8, 40, 2, 34, 10, 42, 48, 16, 56, 24, 50, 18, 58, 26, 12, 44, 4, 36, 14, 46, 6, 38, 60, 28, 52, 20, 62, 30, 54, 22, 3, 35, 11, 43, 1, 33, 9, 41, 51, 19, 59, 27, 49, 17, 57, 25, 15, 47, 7, 39, 13, 45, 5, 37, 63, 31, 55, 23, 61, 29, 53, 21];
+const PICTURE_W = 164, PICTURE_H = 102;
+
+/** The photo as cover-cropped, levels-stretched luminance, one value per 1px dot. */
+function luminance(image: HTMLImageElement) {
+  const canvas = document.createElement("canvas");
+  canvas.width = PICTURE_W; canvas.height = PICTURE_H;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return null;
+  const { naturalWidth: width, naturalHeight: height } = image;
+  const crop = Math.min(width / PICTURE_W, height / PICTURE_H);
+  context.drawImage(image, (width - PICTURE_W * crop) / 2, (height - PICTURE_H * crop) / 2, PICTURE_W * crop, PICTURE_H * crop, 0, 0, PICTURE_W, PICTURE_H);
+  const pixels = context.getImageData(0, 0, PICTURE_W, PICTURE_H).data;
+  const values = new Float32Array(PICTURE_W * PICTURE_H);
+  for (let i = 0; i < values.length; i++) values[i] = (pixels[i * 4] * .2126 + pixels[i * 4 + 1] * .7152 + pixels[i * 4 + 2] * .0722) / 255;
+  // City photos are mostly mid-tones; stretching the 3rd–97th percentile keeps a 1-bit print from going flat.
+  const sorted = Float32Array.from(values).sort();
+  const low = sorted[Math.floor(sorted.length * .03)], high = sorted[Math.floor(sorted.length * .97)];
+  for (let i = 0; i < values.length; i++) values[i] = clamp((values[i] - low) / Math.max(.05, high - low), 0, 1);
+  return values;
 }
 
-export function PageMinimap({ active, sheets, src }: { active: string; sheets: { id: string; name: string; icon: string }[]; src: string }) {
-  const sections = sheets.map((sheet) => sheet.id);
-  const currentSheet = sheets.find((sheet) => sheet.id === active) ?? sheets[0];
-  const dock = useRef<HTMLDivElement>(null);
-  const ref = useRef<HTMLIFrameElement>(null);
-  const viewport = useRef<HTMLDivElement>(null);
-  const dragging = useRef(false);
-  const [ready, setReady] = useState(false);
-  const [enabled, setEnabled] = useState(false);
-  const [height, setHeight] = useState(500);
-  const [miniWidth, setMiniWidth] = useState(88);
-  const frameObserver = useRef<ResizeObserver | null>(null);
-  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  function reveal() {
-    clearTimeout(hideTimer.current);
-    if (dock.current) dock.current.dataset.live = "true";
-    hideTimer.current = setTimeout(() => { if (dock.current) delete dock.current.dataset.live; }, 1800);
-  }
+export function GeoLabel({ place, placement = "above" }: { place: number; placement?: "above" | "below" }) {
+  const city = places[place];
+  const id = useId();
+  const label = useRef<HTMLSpanElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const job = useRef({ frame: 0, clear: 0, tones: null as Float32Array | null });
 
   useEffect(() => {
-    const media = matchMedia("(min-width: 1100px) and (pointer: fine)");
-    let timer = 0;
-    const update = () => {
-      clearTimeout(timer);
-      if (!media.matches) { setEnabled(false); return; }
-      if (document.querySelector('[data-intro="ready"]')) timer = window.setTimeout(() => setEnabled(true), 1000);
-    };
-    timer = window.setTimeout(update, 0);
-    window.addEventListener("portfolio:intro-ready", update);
-    media.addEventListener("change", update);
-    return () => { clearTimeout(timer); clearTimeout(hideTimer.current); window.removeEventListener("portfolio:intro-ready", update); media.removeEventListener("change", update); frameObserver.current?.disconnect(); };
+    const current = job.current;
+    return () => { cancelAnimationFrame(current.frame); window.clearTimeout(current.clear); };
   }, []);
 
-  useEffect(() => {
-    if (!enabled) return;
-    let frame = 0;
-    const update = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        const full = document.documentElement.scrollHeight;
-        viewport.current?.style.setProperty("top", `${window.scrollY / full * 100}%`);
-        viewport.current?.style.setProperty("height", `${window.innerHeight / full * 100}%`);
-      });
-    };
-    const observer = new ResizeObserver(update);
-    observer.observe(document.body);
-    window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("scroll", reveal, { passive: true });
-    window.addEventListener("resize", update);
-    update();
-    return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("scroll", update); window.removeEventListener("scroll", reveal); window.removeEventListener("resize", update); };
-  }, [enabled]);
-
-  function measure() {
-    const frame = ref.current;
-    const doc = frame?.contentDocument;
-    if (!frame || !doc) return;
-    frameObserver.current?.disconnect();
-    const resize = () => {
-      const docHeight = doc.querySelector("main")?.parentElement?.scrollHeight ?? doc.documentElement.scrollHeight;
-      const scale = Math.min(88 / 1440, window.innerHeight * .8 / docHeight);
-      frame.style.transform = `scale(${scale})`;
-      frame.style.height = `${docHeight}px`;
-      setMiniWidth(1440 * scale);
-      setHeight(docHeight * scale);
-      setReady(true);
-    };
-    frameObserver.current = new ResizeObserver(resize);
-    frameObserver.current.observe(doc.body);
-    resize();
-  }
-
-  function seek(event: PointerEvent<HTMLDivElement>) {
-    const bounds = event.currentTarget.getBoundingClientRect();
-    const amount = (event.clientY - bounds.top) / bounds.height;
-    window.scrollTo({ top: Math.max(0, amount * document.documentElement.scrollHeight - innerHeight / 2), behavior: "instant" });
-  }
-
-  if (!enabled) return null;
-  return <div ref={dock} className={s.minimapDock} onPointerEnter={reveal} onFocus={reveal}><aside className={`${s.minimap} ${ready ? s.mapReady : ""}`} style={{ width: miniWidth, height }} aria-label="Page overview">
-    <div className={s.mapLabel}><span aria-hidden="true">{currentSheet.icon}</span>{currentSheet.name}</div>
-    <iframe ref={ref} src={src} title="Miniature page preview" tabIndex={-1} aria-hidden="true" onLoad={measure} />
-    <div className={s.mapSeek} role="slider" aria-label="Scroll through page overview" aria-valuemin={1} aria-valuemax={sections.length} aria-valuenow={sections.indexOf(active) + 1} aria-valuetext={currentSheet.name} tabIndex={0}
-      onPointerDown={(event) => { dragging.current = true; event.currentTarget.setPointerCapture(event.pointerId); seek(event); }}
-      onPointerMove={(event) => { if (dragging.current) seek(event); }}
-      onPointerUp={() => { dragging.current = false; }} onPointerCancel={() => { dragging.current = false; }}
-      onKeyDown={(event) => {
-        if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
-          event.preventDefault();
-          const current = sections.indexOf(active);
-          const index = event.key === "Home" ? 0 : event.key === "End" ? sections.length - 1 : Math.max(0, Math.min(sections.length - 1, current + (event.key === "ArrowDown" ? 1 : -1)));
-          document.getElementById(sections[index])?.scrollIntoView();
+  /** Prints the photo into the card as white 1px dots: ordered (Bayer) dither, revealed along a diagonal. */
+  const print = () => {
+    const sheet = canvas.current, image = label.current?.querySelector("img");
+    if (!sheet || !image || reducedMotion()) return;
+    window.clearTimeout(job.current.clear);
+    cancelAnimationFrame(job.current.frame);
+    const start = () => {
+      const context = sheet.getContext("2d");
+      job.current.tones ??= luminance(image);
+      const tones = job.current.tones;
+      if (!context || !tones) return;
+      const dots = context.createImageData(PICTURE_W, PICTURE_H);
+      sheet.dataset.printing = "";
+      const begun = performance.now();
+      const draw = (now: number) => {
+        const progress = Math.min(1, (now - begun) / 520);
+        for (let y = 0; y < PICTURE_H; y++) {
+          for (let x = 0; x < PICTURE_W; x++) {
+            const threshold = BAYER[(y & 7) * 8 + (x & 7)] / 64;
+            const order = threshold * .65 + (x / PICTURE_W + y / PICTURE_H) / 2 * .35;
+            const i = y * PICTURE_W + x, on = order < progress && tones[i] > threshold + 1 / 128;
+            dots.data[i * 4] = dots.data[i * 4 + 1] = dots.data[i * 4 + 2] = 255;
+            dots.data[i * 4 + 3] = on ? 255 : 0;
+          }
         }
-      }}><div ref={viewport} className={s.mapViewport} /></div>
-  </aside></div>;
-}
-
-// x is measured from the column's left edge (negative reaches into the margin), y from the top of the section.
-// Photos without a desk position join the pile below the list.
-const photographs = [
-  { src: "/me.jpg", caption: "somewhere in between", ratio: 1, width: 172, turn: -3, desk: { x: 640, y: 96 }, detail: -1 },
-  { src: "/dallas.jpg", caption: "for the time being", ratio: .667, width: 222, turn: 3, desk: { x: 792, y: 52 }, detail: -1 },
-  { src: "/idris-ling.jpg", caption: "the best company", ratio: .94, width: 166, turn: -2, desk: { x: 968, y: 124 }, detail: -1 },
-  { src: "/jersey.jpg", caption: "a place called home", ratio: 1.08, width: 152, turn: 4, desk: { x: 676, y: 318 }, detail: -1 },
-  { src: "/hackutd2-drawer.jpg", caption: "lost in the pages", ratio: .667, width: 232, turn: -2, desk: { x: 824, y: 296 }, detail: -1 },
-  { src: "/utdallas.jpg", caption: "the next chapter", ratio: .97, width: 150, turn: 3, desk: { x: 1012, y: 350 }, detail: -1 },
-  { src: "/mumbai.jpg", caption: "Bombay, always", ratio: 1.03, width: 152, turn: -4, desk: { x: -186, y: 206 }, detail: -1 },
-  { src: "/sketch-card.jpg", caption: "one more page", ratio: .83, width: 162, turn: 3, desk: { x: -178, y: 430 }, detail: 0 },
-  { src: "/cooking.jpg", caption: "made with love", ratio: .71, width: 212, turn: -3, desk: { x: -150, y: 636 }, detail: 1 },
-  { src: "/poetry.png", caption: "a thought, on paper", ratio: 1.07, width: 152, turn: 5, desk: { x: 58, y: 586 }, detail: 3 },
-  { src: "/sola-sahas-modal.jpg", caption: "an idea became a trip", ratio: .48, width: 244, turn: -2, desk: { x: 184, y: 668 }, detail: -1 },
-  { src: "/cooking1-card.jpg", caption: "worth the detour", ratio: .72, width: 192, turn: 3, desk: { x: 404, y: 596 }, detail: 1 },
-  { src: "/films-card.jpg", caption: "one more rewatch", ratio: .67, width: 204, turn: -4, desk: { x: 566, y: 706 }, detail: 2 },
-  { src: "/telora-sola.png", caption: "a room full of builders", ratio: .74, width: 202, turn: 2, desk: { x: 746, y: 612 }, detail: -1 },
-  { src: "/parkguard-modal.jpg", caption: "built with these people", ratio: .75, width: 192, turn: -3, desk: { x: 928, y: 700 }, detail: -1 },
-];
-type Photograph = typeof photographs[number];
-type Spot = { left: number; top: number; width: number };
-
-const FRAME = 9, FOOT = 38;
-const cardHeight = (photo: Photograph, width: number) => FRAME + (width - FRAME * 2) * photo.ratio + FOOT;
-// Small, stable offsets so the compact piles look dropped rather than gridded.
-const jitter = (index: number, spread: number) => Math.sin(index * 12.9898) * spread;
-
-/** Places every photograph in section coordinates for the current width. */
-function arrange(sectionWidth: number, columnLeft: number, columnWidth: number, listBottom: number): Spot[] {
-  if (sectionWidth >= 1100) {
-    const scale = Math.min(1, sectionWidth / 1440 + .08);
-    return photographs.map((photo) => {
-      const width = Math.round(photo.width * scale);
-      // Keep clear of the minimap docked at the right edge.
-      const left = Math.max(10, Math.min(sectionWidth - width - 150, columnLeft + photo.desk.x * (columnWidth / 1004)));
-      return { left, top: photo.desk.y, width };
-    });
-  }
-  const columns = sectionWidth < 640 ? 2 : sectionWidth < 900 ? 3 : 4;
-  const width = Math.min(sectionWidth < 640 ? 158 : 184, (sectionWidth - 20) / columns + 26);
-  const step = (sectionWidth - width - 20) / (columns - 1);
-  const rowHeight = width * (sectionWidth < 640 ? .86 : .78);
-  return photographs.map((photo, index) => {
-    const row = Math.floor(index / columns), column = index % columns;
-    return {
-      left: Math.max(6, Math.min(sectionWidth - width - 6, 10 + column * step + jitter(index, 10))),
-      top: listBottom + 34 + row * rowHeight + (column % 2) * rowHeight * .28 + jitter(index + 3, 12),
-      width,
+        context.putImageData(dots, 0, 0);
+        if (progress < 1) job.current.frame = requestAnimationFrame(draw);
+      };
+      job.current.frame = requestAnimationFrame(draw);
     };
-  });
-}
-
-function Photo({ photo, index, spot, onOpen, raise }: { photo: Photograph; index: number; spot: Spot; onOpen: (item: Detail) => void; raise: () => number }) {
-  const drag = useRef<{ x: number; y: number; dx: number; dy: number; lastX: number; lastT: number } | null>(null);
-  const offset = useRef({ x: 0, y: 0 });
-  const moved = useRef(false);
-  const open = () => onOpen(photo.detail >= 0 ? interests[photo.detail] : {
-    id: photo.src, title: photo.caption, subtitle: "Off the clock / A personal photograph", image: photo.src,
-    description: photo.caption, paragraphs: [], links: [],
-  });
-  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const aim = (node: HTMLElement, clientX: number, clientY: number, strength: number) => {
-    const bounds = node.getBoundingClientRect();
-    const x = Math.max(-.5, Math.min(.5, (clientX - bounds.left) / bounds.width - .5));
-    const y = Math.max(-.5, Math.min(.5, (clientY - bounds.top) / bounds.height - .5));
-    node.style.setProperty("--rx", `${(-y * strength).toFixed(2)}deg`);
-    node.style.setProperty("--ry", `${(x * strength).toFixed(2)}deg`);
-    node.style.setProperty("--mx", `${((x + .5) * 100).toFixed(1)}%`);
-    node.style.setProperty("--my", `${((y + .5) * 100).toFixed(1)}%`);
+    if (image.complete && image.naturalWidth) start();
+    else image.addEventListener("load", start, { once: true });
   };
 
-  return <button className={s.polaroid} data-photo=""
-    style={{ left: spot.left, top: spot.top, width: spot.width, height: cardHeight(photo, spot.width), zIndex: index + 1, "--turn": `${photo.turn}deg`, "--order": index, "--tone": `${index * 16}deg` } as CSSProperties}
-    aria-label={`View photo: ${photo.caption}. Drag to rearrange.`}
-    onPointerEnter={(event) => {
-      if (event.pointerType !== "mouse") return;
-      event.currentTarget.style.zIndex = `${raise()}`;
-      event.currentTarget.dataset.lifted = "";
-    }}
-    onPointerDown={(event) => {
-      moved.current = false;
-      if (event.pointerType !== "mouse" || event.button !== 0) return;
-      drag.current = { x: event.clientX, y: event.clientY, dx: offset.current.x, dy: offset.current.y, lastX: event.clientX, lastT: performance.now() };
-      event.currentTarget.setPointerCapture(event.pointerId);
-      event.currentTarget.style.zIndex = `${raise()}`;
-      event.currentTarget.dataset.held = "";
-    }}
-    onPointerMove={(event) => {
-      const node = event.currentTarget;
-      if (event.pointerType !== "mouse" || still()) return;
-      if (!drag.current) { aim(node, event.clientX, event.clientY, 12); return; }
-      const dx = event.clientX - drag.current.x, dy = event.clientY - drag.current.y;
-      if (Math.abs(dx) + Math.abs(dy) > 5) moved.current = true;
-      const wall = node.parentElement;
-      if (!wall) return;
-      offset.current = {
-        x: Math.max(6 - spot.left, Math.min(wall.clientWidth - spot.left - node.offsetWidth - 6, drag.current.dx + dx)),
-        y: Math.max(-spot.top, Math.min(wall.clientHeight - spot.top - node.offsetHeight, drag.current.dy + dy)),
-      };
-      // Swing with the throw: horizontal speed leans the paper, like it is held by the top edge.
-      const now = performance.now();
-      const speed = (event.clientX - drag.current.lastX) / Math.max(8, now - drag.current.lastT);
-      drag.current.lastX = event.clientX; drag.current.lastT = now;
-      node.style.setProperty("--swing", `${Math.max(-9, Math.min(9, speed * 7)).toFixed(2)}deg`);
-      node.style.setProperty("--dx", `${offset.current.x}px`);
-      node.style.setProperty("--dy", `${offset.current.y}px`);
-      aim(node, event.clientX, event.clientY, 16);
-    }}
-    onPointerUp={(event) => { drag.current = null; delete event.currentTarget.dataset.held; event.currentTarget.style.setProperty("--swing", "0deg"); }}
-    onPointerCancel={(event) => { drag.current = null; delete event.currentTarget.dataset.held; event.currentTarget.style.setProperty("--swing", "0deg"); }}
-    onPointerLeave={(event) => {
-      if (drag.current) return;
-      delete event.currentTarget.dataset.lifted;
-      ["--rx", "--ry"].forEach((name) => event.currentTarget.style.setProperty(name, "0deg"));
-    }}
-    onClick={(event) => { if (!moved.current || event.detail === 0) open(); }}>
-    <span className={s.photoImage}><Image src={photo.src} alt="" fill sizes="(max-width: 640px) 160px, 244px" draggable={false} /></span>
-    <span className={s.photoLight} />
-    <span className={s.scrawl}>{photo.caption}</span>
-  </button>;
+  const unprint = () => {
+    const node = label.current;
+    if (!node || node.matches(":hover") || node.matches(":focus-visible")) return;
+    cancelAnimationFrame(job.current.frame);
+    // Wait out the card's fade so the photo underneath never flashes through.
+    job.current.clear = window.setTimeout(() => {
+      const sheet = canvas.current;
+      if (!sheet) return;
+      sheet.getContext("2d")?.clearRect(0, 0, PICTURE_W, PICTURE_H);
+      delete sheet.dataset.printing;
+    }, 160);
+  };
+
+  return <span ref={label} className={s.geo} data-placement={placement} tabIndex={0} aria-describedby={id}
+    onPointerEnter={print} onPointerLeave={(event) => { if (event.pointerType !== "touch") unprint(); }}
+    onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) print(); }} onBlur={unprint}>
+    {city.title}
+    <span className={s.geoCard} role="tooltip" id={id}>
+      <span className={s.geoPicture}>
+        <Image src={city.image} alt="" fill sizes="164px" />
+        <canvas ref={canvas} width={PICTURE_W} height={PICTURE_H} aria-hidden="true" />
+      </span>
+      <span className={s.geoCoordinates}>{city.coordinates}</span>
+    </span>
+  </span>;
 }
 
-/** The personal board: overlapping prints around and below the list. Hover lifts a print to the top; drag moves it. */
-export function PhotoWall({ onOpen }: { onOpen: (item: Detail) => void }) {
-  const wall = useRef<HTMLDivElement>(null);
-  const topLayer = useRef(photographs.length + 1);
-  const [layout, setLayout] = useState<{ spots: Spot[]; offset: number; height: number } | null>(null);
-  const [settled, setSettled] = useState(false);
+/* ───────────────────────── Polaroid board ───────────────────────── */
 
-  useEffect(() => {
-    const node = wall.current;
-    const section = node?.closest("section");
-    const list = section?.querySelector("ul");
-    if (!node || !section || !list) return;
-    // Measured directly rather than on an animation frame: background tabs pause frames, and the board must not wait on them.
-    const measure = () => {
-      const box = section.getBoundingClientRect();
-      const column = list.parentElement!.getBoundingClientRect();
-      const offset = node.getBoundingClientRect().top - box.top;
-      const listBottom = list.getBoundingClientRect().bottom - box.top;
-      const spots = arrange(box.width, column.left - box.left, column.width, listBottom);
-      const bottom = Math.max(...spots.map((spot, index) => spot.top + cardHeight(photographs[index], spot.width)));
-      setLayout({ spots, offset, height: Math.max(0, bottom - offset + 24) });
+/**
+ * Each print: its file's true pixel size, a spot in the 1481px-wide design frame, and a turn.
+ * Spots are measured from the top-left of the text block. `band` prints are measured from its bottom instead, so the
+ * lower row always clears the list; `gutter` prints are pinned to the column's left edge, because the 1004px column
+ * does not scale with the frame and would otherwise slide under them as the window narrows.
+ */
+const photographs = [
+  { src: "/me.jpg", caption: "somewhere in between", size: [700, 697], at: [22, 2], turn: -2.2, gutter: true },
+  { src: "/dallas.jpg", caption: "for the time being", size: [1400, 933], at: [376, 22], turn: 1.6, band: true },
+  { src: "/idris-ling.jpg", caption: "the best company", size: [900, 847], at: [1046, 112], turn: -1.4 },
+  { src: "/jersey.jpg", caption: "a place called home", size: [835, 900], at: [1204, 12], turn: 2.2 },
+  { src: "/hackutd2-drawer.jpg", caption: "lost in the pages", size: [1600, 1066], at: [178, 48], turn: -2.4, band: true },
+  { src: "/utdallas.jpg", caption: "the next chapter", size: [900, 875], at: [14, 26], turn: -1.8, band: true },
+  { src: "/mumbai.jpg", caption: "Bombay, always", size: [969, 1000], at: [66, 176], turn: 2.4, gutter: true },
+  { src: "/sketch-card.jpg", caption: "one more page", size: [900, 744], at: [800, 24], turn: 2.6 },
+  { src: "/cooking.jpg", caption: "made with love", size: [1200, 847], at: [1262, 222], turn: -2.4 },
+  { src: "/poetry.png", caption: "a thought, on paper", size: [730, 780], at: [866, 180], turn: -2 },
+  { src: "/sola-sahas-modal.jpg", caption: "an idea became a trip", size: [1200, 576], at: [566, 54], turn: -1.2, band: true },
+  { src: "/cooking1-card.jpg", caption: "worth the detour", size: [900, 648], at: [826, 18], turn: 2.4, band: true },
+  { src: "/films-card.jpg", caption: "one more rewatch", size: [900, 600], at: [962, 0], turn: 1.9 },
+  { src: "/telora-sola.png", caption: "a room full of builders", size: [1179, 870], at: [1012, 62], turn: -2.8, band: true },
+  { src: "/parkguard-modal.jpg", caption: "built with these people", size: [1100, 825], at: [1232, 30], turn: 1.8, band: true },
+];
+/** Two prints start on top of the stack; everything else stacks in order. */
+const HEROES = [2, 10];
+/** The design frame, and where the text column's left edge sits in it. */
+const DESIGN_WIDTH = 1481, DESIGN_COLUMN = 238.5, WIDE = 1380;
+
+type Spot = { x: number; y: number; w: number; h: number; border: number; strip: number; photo: number; turn: number; slant: number };
+type Layout = { wide: boolean; width: number; height: number; shift: number; spots: Spot[] };
+
+/** Height-driven print sizes: a landscape window is 144 units tall, a portrait one 204, each ±10%. */
+function measurePrints(scale: number) {
+  return photographs.map((photo, index) => {
+    const portrait = photo.size[1] > photo.size[0];
+    const photoHeight = (portrait ? 204 : 144) * scale * (.9 + seeded(index, 1) * .2);
+    const border = 12 * scale, strip = border + 32 * scale;
+    return { w: photoHeight * photo.size[0] / photo.size[1] + border * 2, h: photoHeight + border + strip, border, strip, photo: photoHeight };
+  });
+}
+
+/** Places every print in board coordinates for a board `width` wide beside a text block `textHeight` tall starting at `textLeft`. */
+function arrange(width: number, textLeft: number, textHeight: number, shift: number): Layout {
+  const slant = (index: number) => (seeded(index, 5) * 2 - 1) * 1.5;
+  if (width >= WIDE) {
+    const k = width / DESIGN_WIDTH, sizes = measurePrints(k * .86), framed = measurePrints(.86);
+    const spots = photographs.map((photo, index) => {
+      // A gutter print's right edge keeps its design-frame distance from the column in plain pixels, so it covers the
+      // same sliver of text at every width instead of more as prints grow.
+      const x = photo.gutter ? Math.max(6, textLeft + photo.at[0] + framed[index].w - DESIGN_COLUMN - sizes[index].w) : photo.at[0] * k;
+      return { ...sizes[index], x, y: photo.band ? textHeight + photo.at[1] * k : photo.at[1] * k, turn: photo.turn, slant: slant(index) };
+    });
+    return { wide: true, width, shift, spots, height: Math.ceil(Math.max(...spots.map((spot) => spot.y + spot.h)) + 56 * k) };
+  }
+  // The pile: three to a row, overlapping by about a fifth, scaled down only when three will not fit.
+  const natural = measurePrints(.86);
+  const average = natural.reduce((sum, size) => sum + size.w, 0) / natural.length;
+  const sizes = measurePrints(.86 * clamp((width - 12) / (3 * average * .8), .5, 1));
+  const pitch = Math.round(sizes.reduce((sum, size) => sum + size.h, 0) / sizes.length * .8);
+  const spots = sizes.map((size, index) => {
+    const row = Math.floor(index / 3), column = index % 3, first = row * 3, count = Math.min(3, sizes.length - first);
+    const last = sizes[first + count - 1], right = width - 12 - last.w;
+    const x = column === 0 ? 6 : column === count - 1 ? right : (6 + sizes[first].w + right) / 2 - size.w / 2;
+    return {
+      ...size,
+      x: clamp(x + (seeded(index, 2) * 2 - 1) * 7, 0, width - size.w),
+      y: Math.max(0, 8 + row * pitch + (seeded(index, 3) * 2 - 1) * 7),
+      turn: (seeded(index, 4) * 2 - 1) * 6, slant: slant(index),
     };
+  });
+  return { wide: false, width, shift: 0, spots, height: Math.ceil(Math.max(...spots.map((spot) => spot.y + spot.h)) + 24) };
+}
+
+type Pair = [number, number];
+type Print = {
+  el: HTMLElement; spot: Spot; x: number; y: number; z: number;
+  lift: number; liftTo: number; weight: number; weightTo: number; lit: number; litTo: number;
+  tilt: Pair; spin: Pair; aim: Pair; light: Pair; drift: Pair; lightTo: Pair;
+  hover: boolean; held: boolean; shoved: boolean; awake: boolean; release: number;
+};
+
+// Tilt spring: k 237.6 with a 7.5/s decay, so it rings at √(237.6 − 7.5²) ≈ 13.47 rad/s and settles with one soft overshoot.
+const STIFFNESS = 237.6, DAMPING = 15;
+const GLOSS_EASE = "cubic-bezier(.25,.6,.3,1)";
+
+/**
+ * The board's motion, kept outside React: pointer handlers write targets, one rAF loop runs only while
+ * something is still moving, and each frame writes a transform and a few custom properties per active print.
+ */
+class Board {
+  prints: Print[] = [];
+  width = 0;
+  height = 0;
+  top = 0;
+  frame = 0;
+  last = 0;
+  still = reducedMotion();
+  sequence: { over: Print[]; timers: number[] } | null = null;
+  drag: { print: Print; dx: number; dy: number } | null = null;
+  touch: { print: Print; x: number; y: number; timer: number; held: boolean; moved: boolean; over: Print | null } | null = null;
+  private motion = matchMedia("(prefers-reduced-motion: reduce)");
+  private onMotion = (event: MediaQueryListEvent) => { this.still = event.matches; };
+  // Scrolling has to be refused on touchmove itself, and only a non-passive native listener can do that.
+  private onTouchMove = (event: TouchEvent) => { if (this.touch?.held) event.preventDefault(); };
+
+  constructor(private wall: HTMLElement, private list: HTMLElement) {
+    this.motion.addEventListener("change", this.onMotion);
+    wall.addEventListener("touchmove", this.onTouchMove, { passive: false });
+  }
+
+  destroy() {
+    this.settle();
+    cancelAnimationFrame(this.frame);
+    if (this.touch) window.clearTimeout(this.touch.timer);
+    this.prints.forEach((print) => window.clearTimeout(print.release));
+    this.motion.removeEventListener("change", this.onMotion);
+    this.wall.removeEventListener("touchmove", this.onTouchMove);
+  }
+
+  sync(layout: Layout) {
+    this.settle();
+    this.drag = null;
+    if (this.touch) window.clearTimeout(this.touch.timer);
+    this.touch = null;
+    const items = Array.from(this.list.children) as HTMLElement[];
+    const count = layout.spots.length;
+    this.width = layout.width; this.height = layout.height;
+    this.top = Math.max(this.top, count * 2);
+    this.prints = layout.spots.map((spot, index) => {
+      const previous = this.prints[index];
+      window.clearTimeout(previous?.release);
+      const hero = HEROES.indexOf(index);
+      const print: Print = {
+        el: items[index], spot, x: spot.x, y: spot.y, z: previous?.z ?? (hero >= 0 ? count + 1 + hero : index + 1),
+        lift: 0, liftTo: 0, weight: 0, weightTo: 0, lit: 0, litTo: 0,
+        tilt: [0, 0], spin: [0, 0], aim: [0, 0], light: [50, 50], drift: [0, 0], lightTo: [50, 50],
+        hover: false, held: false, shoved: false, awake: false, release: 0,
+      };
+      print.el.style.translate = "";
+      print.el.style.pointerEvents = "";
+      delete print.el.dataset.held;
+      this.place(print);
+      this.paint(print);
+      return print;
+    });
+  }
+
+  place(print: Print) {
+    print.el.style.left = `${print.x}px`;
+    print.el.style.top = `${print.y}px`;
+    print.el.style.zIndex = String(print.z);
+  }
+
+  /* Hover: lift, tilt toward the pointer, and raise, shoving aside whatever lies on top first. */
+
+  enter(index: number, event: ReactPointerEvent) {
+    const print = this.prints[index];
+    if (!print || event.pointerType === "touch" || this.drag) return;
+    print.hover = true;
+    this.aimAt(print, event.clientX, event.clientY);
+    print.liftTo = .55; print.weightTo = 1; print.litTo = 1;
+    this.gloss(print);
+    this.wake(print);
+    this.raise(print);
+  }
+
+  leave(index: number, event: ReactPointerEvent) {
+    const print = this.prints[index];
+    if (!print || event.pointerType === "touch" || this.drag?.print === print) return;
+    print.hover = false;
+    this.rest(print);
+  }
+
+  move(index: number, event: ReactPointerEvent) {
+    if (event.pointerType === "touch") { this.touchMove(event); return; }
+    const print = this.prints[index];
+    if (!print) return;
+    if (this.drag?.print === print) {
+      const box = this.wall.getBoundingClientRect();
+      print.x = clamp(event.clientX - box.left - this.drag.dx, 0, this.width - print.spot.w);
+      print.y = clamp(event.clientY - box.top - this.drag.dy, 0, this.height - print.spot.h);
+      this.place(print);
+    }
+    if (print.hover || print.held) { this.aimAt(print, event.clientX, event.clientY); this.wake(print); }
+  }
+
+  /** Pointer position on the card, in the card's own (unrotated) frame: tilt target and light position. */
+  aimAt(print: Print, clientX: number, clientY: number) {
+    const box = this.wall.getBoundingClientRect(), { w, h, turn } = print.spot;
+    const dx = clientX - box.left - print.x - w / 2, dy = clientY - box.top - print.y - h / 2;
+    const angle = -turn * Math.PI / 180, cos = Math.cos(angle), sin = Math.sin(angle);
+    const u = (dx * cos - dy * sin) / w, v = (dx * sin + dy * cos) / h;
+    print.aim = [clamp(u * 2, -1.8, 1.8), clamp(v * 2, -1.8, 1.8)];
+    print.lightTo = [clamp(u + .5, 0, 1) * 100, clamp(v + .5, 0, 1) * 100];
+  }
+
+  rest(print: Print) {
+    print.aim = print.shoved ? print.aim : [0, 0];
+    print.lightTo = [50, 50];
+    print.liftTo = 0; print.litTo = 0;
+    print.weightTo = print.shoved ? 1 : 0;
+    this.wake(print);
+  }
+
+  bounds(print: Print, scale: number) {
+    const { w, h, turn } = print.spot, angle = Math.abs(turn * Math.PI / 180);
+    const width = (w * Math.cos(angle) + h * Math.sin(angle)) * scale, height = (w * Math.sin(angle) + h * Math.cos(angle)) * scale;
+    const x = print.x + w / 2, y = print.y + h / 2;
+    return { left: x - width / 2, right: x + width / 2, top: y - height / 2, bottom: y + height / 2 };
+  }
+
+  raise(print: Print) {
+    this.settle();
+    const area = this.bounds(print, 1.06);
+    const over = this.still ? [] : this.prints.filter((other) => {
+      if (other === print || other.z < print.z) return false;
+      const box = this.bounds(other, 1);
+      return box.left < area.right && box.right > area.left && box.top < area.bottom && box.bottom > area.top;
+    }).sort((a, b) => b.z - a.z);
+    if (!over.length) { this.toTop(print); return; }
+    const timers: number[] = [];
+    const later = (delay: number, run: () => void) => timers.push(window.setTimeout(run, delay));
+    over.forEach((other, index) => later(index * 90, () => this.shove(other, area)));
+    const up = (over.length - 1) * 90 + 220;
+    later(up, () => this.toTop(print));
+    [...over].reverse().forEach((other, index) => later(up + 140 + index * 90, () => this.unshove(other)));
+    later(up + 140 + (over.length - 1) * 90, () => { this.sequence = null; });
+    this.sequence = { over, timers };
+  }
+
+  /** Ends a raise in progress: anything still pushed aside slides home now. */
+  settle() {
+    if (!this.sequence) return;
+    this.sequence.timers.forEach((timer) => window.clearTimeout(timer));
+    this.sequence.over.forEach((other) => { if (other.shoved) this.unshove(other); });
+    this.sequence = null;
+  }
+
+  shove(print: Print, area: ReturnType<Board["bounds"]>) {
+    const box = this.bounds(print, 1);
+    const across = Math.min(area.right, box.right) - Math.max(area.left, box.left);
+    const down = Math.min(area.bottom, box.bottom) - Math.max(area.top, box.top);
+    if (across <= 0 || down <= 0) return;
+    const sideways = across < down;
+    const sign = sideways ? Math.sign(box.left + box.right - area.left - area.right) || 1 : Math.sign(box.top + box.bottom - area.top - area.bottom) || 1;
+    window.clearTimeout(print.release);
+    print.shoved = true;
+    print.el.style.translate = sideways ? `${sign * (across + 10)}px 0` : `0 ${sign * (down + 10)}px`;
+    print.el.style.pointerEvents = "none";
+    // The edge nearest the rising print lifts, so the shoved one leans away from it.
+    print.aim = sideways ? [-sign * .6, 0] : [0, -sign * .6];
+    print.weightTo = 1;
+    this.wake(print);
+  }
+
+  unshove(print: Print) {
+    print.el.style.translate = "";
+    window.clearTimeout(print.release);
+    print.release = window.setTimeout(() => {
+      print.shoved = false;
+      print.el.style.pointerEvents = "";
+      if (!print.hover && !print.held) { print.aim = [0, 0]; print.weightTo = 0; }
+      this.wake(print);
+    }, 240);
+  }
+
+  toTop(print: Print) {
+    print.z = ++this.top;
+    print.el.style.zIndex = String(print.z);
+  }
+
+  gloss(print: Print) {
+    const sweep = print.el.querySelector<HTMLElement>(`.${s.gloss}`);
+    if (!sweep || this.still || !matchMedia("(hover: hover)").matches) return;
+    sweep.animate([
+      { offset: 0, opacity: 0, backgroundPosition: "130% 0", easing: GLOSS_EASE },
+      { offset: .12, opacity: 1, easing: GLOSS_EASE },
+      { offset: .85, opacity: 1, easing: GLOSS_EASE },
+      { offset: 1, opacity: 0, backgroundPosition: "-130% 0" },
+    ], { duration: 1100 });
+  }
+
+  /* Drag: picked up at once, follows the pointer, stays where it is dropped. */
+
+  down(index: number, event: ReactPointerEvent) {
+    const print = this.prints[index];
+    if (!print) return;
+    if (event.pointerType === "touch") { this.touchDown(print, event); return; }
+    if (event.button !== 0) return;
+    event.preventDefault();
+    this.settle();
+    this.toTop(print);
+    const box = this.wall.getBoundingClientRect();
+    this.drag = { print, dx: event.clientX - box.left - print.x, dy: event.clientY - box.top - print.y };
+    print.el.setPointerCapture(event.pointerId);
+    print.held = true;
+    print.el.dataset.held = "";
+    print.liftTo = 1; print.weightTo = 1; print.litTo = 1;
+    this.aimAt(print, event.clientX, event.clientY);
+    this.wake(print);
+  }
+
+  up(event: ReactPointerEvent, cancelled = false) {
+    if (event.pointerType === "touch") { this.touchUp(cancelled); return; }
+    const print = this.drag?.print;
+    if (!print) return;
+    this.drag = null;
+    print.held = false;
+    delete print.el.dataset.held;
+    if (print.hover) { print.liftTo = .55; this.wake(print); } else this.rest(print);
+  }
+
+  /* Touch: a tap raises; a long press picks the print up, and sliding the finger then raises each print it crosses. */
+
+  touchDown(print: Print, event: ReactPointerEvent) {
+    if (this.touch) window.clearTimeout(this.touch.timer);
+    this.touch = { print, x: event.clientX, y: event.clientY, held: false, moved: false, over: null, timer: window.setTimeout(() => this.pickUp(), 320) };
+  }
+
+  pickUp() {
+    const touch = this.touch;
+    if (!touch) return;
+    touch.held = true;
+    navigator.vibrate?.(8);
+    this.settle();
+    this.toTop(touch.print);
+    touch.print.held = true;
+    touch.print.el.dataset.held = "";
+    touch.print.liftTo = 1;
+    this.wake(touch.print);
+  }
+
+  touchMove(event: ReactPointerEvent) {
+    const touch = this.touch;
+    if (!touch) return;
+    if (!touch.held) {
+      if (Math.hypot(event.clientX - touch.x, event.clientY - touch.y) > 8) { touch.moved = true; window.clearTimeout(touch.timer); }
+      return;
+    }
+    const top = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-print]");
+    const over = top && top !== touch.print.el ? this.prints.find((print) => print.el === top) ?? null : null;
+    if (over === touch.over) return;
+    if (touch.over) { touch.over.liftTo = 0; this.wake(touch.over); }
+    touch.over = over;
+    if (over) { this.toTop(over); over.liftTo = .55; this.wake(over); }
+  }
+
+  touchUp(cancelled: boolean) {
+    const touch = this.touch;
+    if (!touch) return;
+    window.clearTimeout(touch.timer);
+    this.touch = null;
+    const { print } = touch;
+    if (touch.held) {
+      print.held = false;
+      delete print.el.dataset.held;
+      this.rest(print);
+      if (touch.over) { touch.over.liftTo = 0; this.wake(touch.over); }
+    } else if (!cancelled && !touch.moved) {
+      this.settle();
+      this.toTop(print);
+      // A brief lift so the tap reads as a touch on paper, not just a re-stack.
+      print.liftTo = .4;
+      this.wake(print);
+      window.setTimeout(() => { if (!print.held) { print.liftTo = 0; this.wake(print); } }, 160);
+    }
+  }
+
+  touchActive() { return Boolean(this.touch); }
+
+  /* Keyboard: focus raises and lifts; arrow keys nudge. */
+
+  focus(index: number, node: HTMLElement) {
+    const print = this.prints[index];
+    if (!print || !node.matches(":focus-visible")) return;
+    print.liftTo = .55;
+    this.wake(print);
+    this.raise(print);
+  }
+
+  blur(index: number) {
+    const print = this.prints[index];
+    if (print && !print.hover && !print.held) { print.liftTo = 0; this.wake(print); }
+  }
+
+  key(index: number, event: ReactKeyboardEvent) {
+    const print = this.prints[index];
+    const step = event.shiftKey ? 32 : 8;
+    const delta = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] } as Record<string, Pair>)[event.key];
+    if (!print || !delta) return;
+    event.preventDefault();
+    print.x = clamp(print.x + delta[0], 0, this.width - print.spot.w);
+    print.y = clamp(print.y + delta[1], 0, this.height - print.spot.h);
+    this.place(print);
+  }
+
+  /* The loop */
+
+  wake(print: Print) {
+    if (this.still) {
+      // Reduced motion: no lift, tilt or light. Only stacking and position ever change.
+      Object.assign(print, { lift: 0, liftTo: 0, weight: 0, weightTo: 0, lit: 0, litTo: 0, tilt: [0, 0], spin: [0, 0], aim: [0, 0] });
+      this.paint(print);
+      return;
+    }
+    print.awake = true;
+    if (!this.frame) { this.last = performance.now(); this.frame = requestAnimationFrame(this.tick); }
+  }
+
+  tick = (now: number) => {
+    const dt = clamp((now - this.last) / 1000, 0, .05);
+    this.last = now;
+    let moving = false;
+    for (const print of this.prints) {
+      if (!print.awake) continue;
+      print.awake = this.step(print, dt);
+      this.paint(print);
+      moving ||= print.awake;
+    }
+    this.frame = moving ? requestAnimationFrame(this.tick) : 0;
+  };
+
+  step(print: Print, dt: number) {
+    const toward = (value: number, target: number) => target + (value - target) * Math.exp(-dt / (target > value ? .18 : .26));
+    print.lift = toward(print.lift, print.liftTo);
+    print.weight = toward(print.weight, print.weightTo);
+    print.lit = toward(print.lit, print.litTo);
+    const steps = Math.max(1, Math.ceil(dt * 240)), h = dt / steps;
+    for (let n = 0; n < steps; n++) {
+      for (const axis of [0, 1]) {
+        print.spin[axis] += (STIFFNESS * (print.aim[axis] - print.tilt[axis]) - DAMPING * print.spin[axis]) * h;
+        print.tilt[axis] += print.spin[axis] * h;
+      }
+    }
+    // Light: a critically damped spring (response .4s on the card, .8s on the way home), solved exactly per frame.
+    const omega = 2 * Math.PI / (print.hover || print.held ? .4 : .8), decay = Math.exp(-omega * dt);
+    for (const axis of [0, 1]) {
+      const offset = print.light[axis] - print.lightTo[axis], carry = (print.drift[axis] + omega * offset) * dt;
+      print.drift[axis] = (print.drift[axis] - omega * carry) * decay;
+      print.light[axis] = print.lightTo[axis] + (offset + carry) * decay;
+    }
+    const settled = [print.lift - print.liftTo, print.weight - print.weightTo, print.lit - print.litTo, print.tilt[0] - print.aim[0], print.tilt[1] - print.aim[1], print.spin[0], print.spin[1]].every((gap) => Math.abs(gap) < 1e-3)
+      && [print.light[0] - print.lightTo[0], print.light[1] - print.lightTo[1], print.drift[0], print.drift[1]].every((gap) => Math.abs(gap) < .05);
+    if (!settled) return true;
+    Object.assign(print, { lift: print.liftTo, weight: print.weightTo, lit: print.litTo, tilt: [...print.aim], spin: [0, 0], light: [...print.lightTo], drift: [0, 0] });
+    return false;
+  }
+
+  paint(print: Print) {
+    const { el, lift, weight, tilt, light } = print;
+    el.style.transform = `perspective(800px) rotate(${(print.spot.turn * (1 - .5 * lift)).toFixed(3)}deg) rotateX(${(tilt[1] * 10 * weight).toFixed(3)}deg) rotateY(${(-tilt[0] * 10 * weight).toFixed(3)}deg) scale(${(1 + .06 * lift).toFixed(4)})`;
+    el.style.setProperty("--l", lift.toFixed(4));
+    el.style.setProperty("--mx", `${light[0].toFixed(2)}%`);
+    el.style.setProperty("--my", `${light[1].toFixed(2)}%`);
+    // The shade gradient runs away from the light.
+    el.style.setProperty("--shade", `${(Math.atan2(light[0] - 50, 50 - light[1]) * 180 / Math.PI + 180).toFixed(1)}deg`);
+    el.style.setProperty("--shaded", (Math.min(1, Math.hypot(tilt[0], tilt[1])) * print.lit * weight).toFixed(4));
+  }
+}
+
+/** Shrinks long captions to fit their strip instead of clipping them. */
+function fitCaptions(list: HTMLElement) {
+  list.querySelectorAll<HTMLElement>(`.${s.caption}`).forEach((caption) => {
+    const text = caption.firstElementChild as HTMLElement | null;
+    if (!text) return;
+    const room = caption.clientWidth - 18;
+    caption.style.setProperty("--fit", String(clamp(room / Math.max(1, text.offsetWidth), .3, 1)));
+  });
+}
+
+/** The personal board: prints around and below the list. Hover lifts a print to the top; drag moves it. */
+export function PhotoWall() {
+  const wall = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const board = useRef<Board | null>(null);
+  const hint = useId();
+  const [layout, setLayout] = useState<Layout | null>(null);
+
+  useLayoutEffect(() => {
+    const node = wall.current, parent = node?.parentElement;
+    if (!node || !parent) return;
+    let inputs = "";
+    // Offsets rather than bounding boxes: the heading's reveal transform must not move the board.
+    const measure = () => {
+      const first = parent.firstElementChild as HTMLElement | null, last = node.previousElementSibling as HTMLElement | null;
+      if (!first || !last || first === node) return;
+      const width = Math.min(node.clientWidth, document.documentElement.clientWidth);
+      const natural = node.offsetTop - (parseFloat(node.style.marginTop) || 0);
+      const textHeight = last.offsetTop + last.offsetHeight - first.offsetTop;
+      const shift = first.offsetTop - natural;
+      const textLeft = first.getBoundingClientRect().left - node.getBoundingClientRect().left;
+      // The board's own height feeds back into the parent's size; only a real change re-deals the prints.
+      const next = `${width} ${textLeft} ${textHeight} ${shift}`;
+      if (next === inputs) return;
+      inputs = next;
+      setLayout(arrange(width, textLeft, textHeight, shift));
+    };
+    // The column stops growing at 1004px, so the full-bleed board itself is what reports a wider window.
     const observer = new ResizeObserver(measure);
-    observer.observe(section);
+    observer.observe(parent);
+    observer.observe(node);
     measure();
-    const reveal = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setSettled(true); reveal.disconnect(); } }, { rootMargin: "0px 0px -15% 0px" });
-    reveal.observe(section);
-    return () => { observer.disconnect(); reveal.disconnect(); };
+    return () => observer.disconnect();
   }, []);
 
-  return <div ref={wall} className={s.photoWall} data-settled={settled || undefined} style={{ height: layout?.height ?? 900 }} aria-label="Pictures, off the clock">
-    {layout && photographs.map((photo, index) => <Photo key={photo.src} photo={photo} index={index} onOpen={onOpen} raise={() => ++topLayer.current}
-      spot={{ ...layout.spots[index], top: layout.spots[index].top - layout.offset }} />)}
+  useLayoutEffect(() => {
+    const node = wall.current, items = list.current;
+    if (!node || !items) return;
+    const engine = new Board(node, items);
+    board.current = engine;
+    return () => { engine.destroy(); board.current = null; };
+  }, []);
+
+  useLayoutEffect(() => {
+    const items = list.current;
+    if (!layout || !items) return;
+    board.current?.sync(layout);
+    fitCaptions(items);
+    let live = true;
+    void document.fonts?.ready.then(() => { if (live) fitCaptions(items); });
+    return () => { live = false; };
+  }, [layout]);
+
+  return <div ref={wall} className={s.photoWall} data-bleed="" style={{ height: layout?.height ?? 0, marginTop: layout?.wide ? layout.shift : 0 }}>
+    <ul ref={list} className={s.prints} aria-label="Photographs, off the clock" aria-describedby={hint}>
+      {layout?.spots.map((spot, index) => {
+        const photo = photographs[index];
+        return <li key={photo.src} className={s.print} data-print="" tabIndex={0}
+          style={{ width: spot.w, height: spot.h, "--border": `${spot.border}px`, "--strip": `${spot.strip}px`, "--photo": `${spot.photo}px`, "--slant": `${spot.slant.toFixed(2)}deg` } as CSSProperties}
+          onPointerEnter={(event) => board.current?.enter(index, event)}
+          onPointerLeave={(event) => board.current?.leave(index, event)}
+          onPointerMove={(event) => board.current?.move(index, event)}
+          onPointerDown={(event) => board.current?.down(index, event)}
+          onPointerUp={(event) => board.current?.up(event)}
+          onPointerCancel={(event) => board.current?.up(event, true)}
+          onContextMenu={(event) => { if (board.current?.touchActive()) event.preventDefault(); }}
+          onFocus={(event) => board.current?.focus(index, event.currentTarget)}
+          onBlur={() => board.current?.blur(index)}
+          onKeyDown={(event) => board.current?.key(index, event)}>
+          <span className={s.halo} aria-hidden="true" />
+          <span className={s.paper}>
+            <span className={s.window}><Image src={photo.src} alt={`Photo: ${photo.caption}`} fill sizes="(min-width: 1700px) 360px, 280px" draggable={false} /></span>
+            <span className={s.caption} aria-hidden="true"><span>{photo.caption}</span></span>
+            <span className={s.sheen} aria-hidden="true" />
+            <span className={s.gloss} aria-hidden="true" />
+          </span>
+        </li>;
+      })}
+    </ul>
+    <p id={hint} hidden>Each print can be dragged. With the keyboard, focus a print and use the arrow keys to move it.</p>
   </div>;
 }
+
+/* ───────────────────────── Places map ───────────────────────── */
+
+/** Where the sun is overhead right now (NOAA's low-precision solar position, good to a fraction of a degree). */
+function subsolar(time: number) {
+  const date = new Date(time);
+  const day = (time - Date.UTC(date.getUTCFullYear(), 0, 1)) / 86_400_000;
+  const g = 2 * Math.PI / 365 * (day - .5);
+  const equation = 229.18 * (.000075 + .001868 * Math.cos(g) - .032077 * Math.sin(g) - .014615 * Math.cos(2 * g) - .040849 * Math.sin(2 * g));
+  const declination = .006918 - .399912 * Math.cos(g) + .070257 * Math.sin(g) - .006758 * Math.cos(2 * g) + .000907 * Math.sin(2 * g) - .002697 * Math.cos(3 * g) + .00148 * Math.sin(3 * g);
+  const hours = date.getUTCHours() + date.getUTCMinutes() / 60 + date.getUTCSeconds() / 3600;
+  return { declination, longitude: -15 * (hours - 12 + equation / 60) * Math.PI / 180 };
+}
+
+/** One character per land cell: "1" where the sun is below the horizon. */
+function nightMask(time: number) {
+  const sun = subsolar(time), toRadians = Math.PI / 180;
+  return landCells.map((cell) => {
+    const lat = cell.lat * toRadians;
+    return Math.sin(lat) * Math.sin(sun.declination) + Math.cos(lat) * Math.cos(sun.declination) * Math.cos(cell.lon * toRadians - sun.longitude) < 0 ? "1" : "0";
+  }).join("");
+}
+
+const Land = memo(function Land({ night }: { night: string }) {
+  return <g className={s.land}>{landCells.map((cell, index) => <rect key={index} x={cell.col + .28} y={cell.row + .28} width=".44" height=".44" data-night={night[index] === "1" ? "" : undefined} />)}</g>;
+});
+
+const MERIDIANS = [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150];
+const HOUR_LONGITUDES = [-180, -90, 0, 90];
+const EQUATOR = project(0, 0).y, CANCER = project(23.44, 0).y, CAPRICORN = project(-23.44, 0).y;
+// 2 000 km as a share of the map's width at the equator, where a Miller map is true to scale.
+const SCALE_BAR = 2000 / (2 * Math.PI * 6378.137) * 100;
+const westToEast = [...places].sort((a, b) => a.lon - b.lon);
 
 export function PlacesMap() {
-  const [currentOnly, setCurrentOnly] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const swap = useRef(0);
+  const [view, setView] = useState<"all" | "now">("all");
+  const [markers, setMarkers] = useState<{ view: "all" | "now"; leaving: boolean; round: number }>({ view: "all", leaving: false, round: 0 });
   const [selected, setSelected] = useState(2);
-  const shown = currentOnly ? [places[2]] : places;
-  return <div className={s.placesMap}>
-    <div className={s.mapCaption}><span>Fig 0.3 · Places that shaped me.</span><div><button aria-pressed={!currentOnly} onClick={() => setCurrentOnly(false)}>All places</button><button aria-pressed={currentOnly} onClick={() => { setCurrentOnly(true); setSelected(2); }}>Now</button></div></div>
-    <p className={s.mapNote}>◇ {places[selected].title} · {places[selected].note}</p>
-    <div className={s.mapDrawing}>
-      <svg viewBox="0 0 720 360" role="img" aria-label="Map marking Bombay, Jersey City, and Dallas">
-        <defs><pattern id="map-graticule" width="90" height="90" patternUnits="userSpaceOnUse"><path d="M90 0H0V90" fill="none" stroke="white" strokeOpacity=".18" /></pattern></defs>
-        <rect width="720" height="360" fill="url(#map-graticule)" />
-        <image href="/world-dots.svg" width="720" height="360" opacity=".64" />
-        <path d="M166 108Q215 -10 506 143" fill="none" stroke="white" strokeDasharray="2 5" strokeOpacity={currentOnly ? 0 : .5} />
-        {shown.map((city) => {
-          const x = (city.lon + 180) * 2;
-          const y = (90 - city.lat) * 2;
-          return <g key={city.code} transform={`translate(${x},${y})`}><rect x="-7" y="-7" width="14" height="14" fill="none" stroke={city.code === "DFW" ? "#a9ffc9" : "white"} /><rect x="-2" y="-2" width="4" height="4" fill="white" /></g>;
-        })}
-        <g fill="white" opacity=".6" fontFamily="monospace" fontSize="9"><text x="5" y="352">180° W</text><text x="355" y="352">0°</text><text x="678" y="352">180° E</text></g>
-      </svg>
-      {shown.map((city) => <button key={city.code} className={s.mapPin} style={{ left: `${(city.lon + 180) / 3.6}%`, top: `${(90 - city.lat) / 1.8}%` }} aria-label={`Show ${city.title}`} aria-pressed={places[selected].code === city.code} onClick={() => setSelected(places.indexOf(city))}><span>{city.title}</span></button>)}
-    </div>
-    <div className={s.placeRegister}>{shown.map((city) => <button key={city.code} aria-pressed={places[selected].code === city.code} onClick={() => setSelected(places.indexOf(city))}><span>{city.code}</span>{city.title}<span>{city.note}</span></button>)}</div>
-    <p className={s.mapFootnote}>Personal geography, not visitor tracking.</p>
-  </div>;
-}
+  const [seen, setSeen] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
 
-export function RevisionBlock() {
-  return <div className={s.revisionBlock}>
-    <table><caption className={s.srOnly}>Portfolio revisions</caption><thead><tr><th>Rev</th><th>Description</th></tr></thead><tbody>
-      <tr><td>P4 ◆</td><td>Work sheets, margin notes, a stub with your number on it</td></tr>
-      <tr><td>P3</td><td>Drafting sheet, timeline, photographs, keepsake</td></tr>
-      <tr><td>P2</td><td>Machine learning, research, and a growing body of work</td></tr>
-      <tr><td>P1</td><td>The first portfolio. A place to put things.</td></tr>
-    </tbody></table>
-    <dl>
-      <div><dt>Project</dt><dd>sahassharma.com · a drafting sheet</dd></div>
-      <div><dt>Drawn by</dt><dd>Sahas Sharma</dd></div><div><dt>Checked by</dt><dd>whoever reads this far</dd></div>
-      <div><dt>Scale</dt><dd>1:1</dd></div><div><dt>Sheet</dt><dd>05 of 05</dd></div>
-      <div><dt>Drawn on</dt><dd>11 Oct 2026</dd></div><div><dt>Issue</dt><dd>P4</dd></div>
-      <div className={s.revisionReference}><dt>After</dt><dd><a href="https://imdaryl.com/" target="_blank" rel="noopener noreferrer">imdaryl.com ↗</a></dd></div>
-    </dl>
+  useEffect(() => {
+    const update = () => setNow(Date.now());
+    const first = window.setTimeout(update, 0);
+    const timer = window.setInterval(update, 20_000);
+    const node = root.current;
+    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setSeen(true); observer.disconnect(); } }, { threshold: .25 });
+    if (node) observer.observe(node);
+    return () => { window.clearTimeout(first); window.clearInterval(timer); window.clearTimeout(swap.current); observer.disconnect(); };
+  }, []);
+
+  const night = useMemo(() => now === null ? "" : nightMask(now), [now]);
+  const hours = now === null ? null : HOUR_LONGITUDES.map((lon) => {
+    const date = new Date(now);
+    const hour = Math.floor((((date.getUTCHours() + date.getUTCMinutes() / 60 + lon / 15) % 24) + 24) % 24);
+    return `${String(hour).padStart(2, "0")}:00`;
+  });
+
+  const choose = (next: "all" | "now") => {
+    if (next === view) return;
+    setView(next);
+    if (next === "now") setSelected(2);
+    // The current markers fold away first; the new set unfolds once they have gone.
+    setMarkers((current) => ({ ...current, leaving: true }));
+    window.clearTimeout(swap.current);
+    swap.current = window.setTimeout(() => setMarkers((current) => ({ view: next, leaving: false, round: current.round + 1 })), 500);
+  };
+
+  const visible = (view === "now" ? [places[2]] : places);
+  const pinned = westToEast.filter((city) => markers.view === "all" || city.code === "DFW");
+
+  return <div ref={root} className={s.placesMap} data-seen={seen || undefined}>
+    <div className={s.mapHeader}>
+      <p className={s.mapCaption}>Places that shaped me.</p>
+      <div className={s.pills} role="group" aria-label="Places shown">
+        <button type="button" aria-pressed={view === "all"} onClick={() => choose("all")}>All places</button>
+        <button type="button" aria-pressed={view === "now"} onClick={() => choose("now")}>Now</button>
+      </div>
+    </div>
+    <p className={s.mapNote} aria-live="polite">{places[selected].title} · {places[selected].note}</p>
+    <div className={s.mapPlate}>
+      <svg viewBox={`0 0 ${GRID.cols} ${GRID.rows}`} role="img" aria-label="Dot map of the world marking Bombay, Jersey City and Dallas, with the land currently in night shaded blue">
+        <g className={s.graticule}>
+          {MERIDIANS.map((lon) => { const x = (lon + 180) / 360 * GRID.cols; return <line key={lon} x1={x} x2={x} y1="0" y2={GRID.rows} />; })}
+          <line x1="0" x2={GRID.cols} y1={CANCER} y2={CANCER} strokeDasharray=".8 .8" />
+          <line x1="0" x2={GRID.cols} y1={CAPRICORN} y2={CAPRICORN} strokeDasharray=".8 .8" />
+          <line className={s.equator} x1="0" x2={GRID.cols} y1={EQUATOR} y2={EQUATOR} />
+        </g>
+        <Land night={night} />
+      </svg>
+      {pinned.map((city, order) => {
+        const index = places.indexOf(city), point = project(city.lat, city.lon);
+        return <button key={`${markers.round}-${city.code}`} type="button" className={s.marker} data-now={city.code === "DFW" || undefined} data-leaving={markers.leaving || undefined}
+          aria-pressed={selected === index} aria-label={`${city.title}: ${city.note}`}
+          style={{ left: `${point.x / GRID.cols * 100}%`, top: `${point.y / GRID.rows * 100}%`, "--in": `${Math.floor((city.lon + 180) / 20) * 18}ms`, "--out": `${order * 14}ms` } as CSSProperties}
+          onClick={() => setSelected(index)}>
+          <span className={s.markerBody} aria-hidden="true">
+            {city.code === "DFW" && <><i className={s.pulse} /><i className={s.pulse} /><i className={s.ring} /></>}
+            <i className={s.markerDot} />
+          </span>
+          <span className={s.markerTip} aria-hidden="true">{city.title}</span>
+        </button>;
+      })}
+      <div className={s.hourRule} aria-hidden="true">
+        {HOUR_LONGITUDES.map((lon, index) => <span key={lon} style={{ left: `${(lon + 180) / 360 * 100}%` }}>{hours?.[index] ?? "--:00"}</span>)}
+      </div>
+      <div className={s.scaleBar} aria-hidden="true">
+        <svg style={{ width: `${SCALE_BAR}%` }} height="5"><line x1="0" x2="100%" y1="4.5" y2="4.5" /><line x1="0" x2="0" y1="1" y2="5" /><line x1="100%" x2="100%" y1="1" y2="5" /></svg>
+        <span>2 000 km at the equator</span>
+      </div>
+    </div>
+    <ul className={s.register}>
+      {visible.map((city, order) => {
+        const index = places.indexOf(city);
+        return <li key={`${view}-${city.code}`} style={{ "--row": `${order * 34}ms` } as CSSProperties}>
+          <button type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}>
+            <span className={s.code}>{city.code}</span><span className={s.name}>{city.title}</span><i className={s.leader} aria-hidden="true" /><span className={s.placeNote}>{city.note}</span>
+          </button>
+        </li>;
+      })}
+    </ul>
   </div>;
 }

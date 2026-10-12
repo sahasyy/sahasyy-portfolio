@@ -2,7 +2,8 @@
   --blueprint: #2e6fff;
   --rule: cubic-bezier(.22,.8,.24,1);
   --settle: cubic-bezier(.4,0,.2,1);
-  --wipe: 0px;
+  --clock: 0ms;
+  --hatch: repeating-linear-gradient(-45deg, #ffffff47 0 1px, transparent 1px 5px);
   position: fixed;
   inset: 0;
   z-index: 90;
@@ -13,50 +14,87 @@
   contain: layout paint;
 }
 .intro[hidden] { display: none; }
-.paper,.scanline,.progress { pointer-events: none; }
-.paper { position: absolute; inset: 0; clip-path: inset(var(--wipe) 0 0); background: var(--blueprint); }
-.paper::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#ffffff38 1px, transparent 1px) var(--zero,0px) 0/100px 100px, linear-gradient(90deg,#ffffff38 1px,transparent 1px) var(--zero,0px) 0/100px 100px, linear-gradient(#ffffff17 1px,transparent 1px) var(--zero,0px) 0/20px 20px, linear-gradient(90deg,#ffffff17 1px,transparent 1px) var(--zero,0px) 0/20px 20px; animation: fade .5s var(--settle) both; }
-.column { position: absolute; border-inline: 1px solid #ffffffb3; animation: down .6s var(--rule) .08s both; }
-.datum { position: absolute; background: #ffffff80; animation: across .5s var(--rule) .28s both; }
-.dimension { position: absolute; border-top: 1px solid #ffffffcc; height: 0; font: 9.5px var(--font-mono),monospace; animation: across .55s var(--rule) .2s both; }
+/* While drawing, the overlay is the hit target for the whole viewport, so its cursor is the page's cursor. */
+.intro:not([data-stage="done"]), .intro:not([data-stage="done"]) * { cursor: progress !important; }
+.intro[data-stage="done"] { pointer-events: none; }
+.paper, .plate, .scanline, .progress { pointer-events: none; }
+.paper { position: absolute; inset: 0; overflow: hidden; background: var(--blueprint); will-change: transform; }
+.plate { position: absolute; inset: 0; will-change: transform; }
+.plate::before { content: ""; position: absolute; inset: 0; background: linear-gradient(#ffffff38 1px, transparent 1px) var(--zero,0px) 0/100px 100px, linear-gradient(90deg,#ffffff38 1px,transparent 1px) var(--zero,0px) 0/100px 100px, linear-gradient(#ffffff17 1px,transparent 1px) var(--zero,0px) 0/20px 20px, linear-gradient(90deg,#ffffff17 1px,transparent 1px) var(--zero,0px) 0/20px 20px; animation: fade .5s var(--settle) both; }
+.plate > * { position: absolute; }
+
+/* Setting out: the sheet's edges, the datum under the header, and its width. */
+.column { border-inline: 1px solid #ffffffb3; animation: down .6s var(--rule) calc(var(--clock) + .08s) both; }
+.datum { background: #ffffff80; animation: across .5s var(--rule) calc(var(--clock) + .28s) both; }
+.dimension { border-top: 1px solid #ffffffcc; height: 0; font: 9.5px var(--font-mono),monospace; animation: across .55s var(--rule) calc(var(--clock) + .2s) both; }
 .dimension::before,.dimension::after { content: ""; position: absolute; top: -4px; height: 8px; width: 1px; background: #ffffffcc; }
 .dimension::after { right: 0; }
-.dimension b { position: absolute; top: -6px; left: 50%; translate: -50% 0; padding-inline: 6px; background: var(--blueprint); font-weight: 400; }
-.block { position: absolute; border: 1px solid #ffffffa6; border-radius: 2px; background: linear-gradient(110deg, transparent 35%, #ffffff33 50%, transparent 65%) 120% 0/220% 100% no-repeat, repeating-linear-gradient(-45deg,#ffffff47 0 1px,transparent 1px 5px); animation: draw .34s var(--rule) calc(.56s + var(--i)*.11s) both, shimmer 1.4s linear calc(.56s + var(--i)*.11s) infinite, unblock .3s var(--settle) calc(var(--lettered) + var(--i)*70ms) forwards; }
-.control { border-style: dashed; background: transparent; }
-.measured { width: var(--full); animation-name: draw, shimmer, measure, unblock; animation-duration: .34s,1.4s,.9s,.3s; animation-timing-function: var(--rule),linear,var(--settle),var(--settle); animation-delay: calc(.56s + var(--i)*.11s),calc(.56s + var(--i)*.11s),calc(var(--placed) + var(--m)*.32s),calc(var(--lettered) + var(--i)*70ms); animation-iteration-count: 1,infinite,1,1; animation-fill-mode: both,none,both,forwards; }
-.media { background: linear-gradient(110deg,transparent 35%,#ffffff29 50%,transparent 65%) 120% 0/220% 100% no-repeat,linear-gradient(to top right,transparent calc(50% - .5px),#ffffff66 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(to top left,transparent calc(50% - .5px),#ffffff66 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),#ffffff0d; animation: draw .34s var(--rule) calc(.56s + var(--i)*.11s) both,shimmer 1.4s linear calc(.56s + var(--i)*.11s) infinite; }
-.label { position: absolute; margin-top: -15px; padding-inline: 4px; border-radius: 2px; background: #fff; color: var(--blueprint); font: 8.5px/13px var(--font-mono),monospace; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; animation: fade .24s var(--settle) calc(.78s + var(--i)*.11s) both,unblock .2s var(--settle) calc(var(--lettered) + var(--i)*70ms) forwards; }
+.dimension b { position: absolute; top: -6px; left: 50%; translate: -50% 0; padding-inline: 6px; background: var(--blueprint); font-weight: 400; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.hand { top: 30px; font: 14.5px/1.3 var(--font-hand),cursive; letter-spacing: .01em; opacity: .85; animation: write .5s var(--settle) calc(var(--clock) + .45s) both; }
+.handLeft { rotate: -1.2deg; text-align: right; transform-origin: right top; }
+.handRight { rotate: 1deg; transform-origin: left top; }
+
+/* Blocks. The shimmer is a transformed band rather than a moving background, so it never repaints. */
+.block { border-radius: 2px; overflow: hidden; --band: #fff3; animation: draw .34s var(--rule) calc(var(--clock) + .56s + var(--i)*.11s) both, unblock .3s var(--settle) calc(var(--clock) + var(--lettered) + var(--i)*70ms) forwards; }
+.block::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 220%; background: linear-gradient(110deg, transparent 35%, var(--band) 50%, transparent 65%); transform: translateX(-65.4545%); animation: shimmer 1.4s linear calc(var(--clock) + .56s + var(--i)*.11s) infinite; }
+.control { border: 1px dashed #fffc; }
+.control::after { content: none; }
+.head { border: 1px solid #ffffffb3; background: var(--hatch); --band: #ffffff4d; }
+.text { border: 1px solid #ffffff99; background: var(--hatch); --band: #fff3; }
+.media { border: 1px solid #ffffffb3; --band: #ffffff29; background: linear-gradient(to top right,transparent calc(50% - .5px),#ffffff66 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),linear-gradient(to top left,transparent calc(50% - .5px),#ffffff66 calc(50% - .5px) calc(50% + .5px),transparent calc(50% + .5px)),#ffffff0d; animation: draw .34s var(--rule) calc(var(--clock) + .56s + var(--i)*.11s) both; }
+.measured { width: var(--full); animation-name: draw, measure, unblock; animation-duration: .34s,.9s,.3s; animation-timing-function: var(--rule),var(--settle),var(--settle); animation-delay: calc(var(--clock) + .56s + var(--i)*.11s),calc(var(--clock) + var(--placed) + var(--m)*.32s),calc(var(--clock) + var(--lettered) + var(--i)*70ms); animation-fill-mode: both,both,forwards; }
+
+.label { margin-top: -15px; padding: 0 4px; border-radius: 2px; background: #fff; color: var(--blueprint); font: 8.5px/13px var(--font-mono),monospace; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; animation: fade .24s var(--settle) calc(var(--clock) + .78s + var(--i)*.11s) both,unblock .3s var(--settle) calc(var(--clock) + var(--lettered) + var(--i)*70ms) forwards; }
 .inside { margin: 3px 0 0 3px; }
-.mediaLabel { animation: fade .24s var(--settle) calc(.78s + var(--i)*.11s) both; }
-.words { position: absolute; color: transparent; -webkit-text-stroke: .6px #ffffffe6; animation: fade .36s var(--settle) calc(var(--lettered) + var(--i)*70ms + 60ms) both; }
+.controlLabel { margin: -15px 0 0 6px; }
+.mediaLabel { animation: fade .24s var(--settle) calc(var(--clock) + .86s + var(--i)*.11s) both; }
+.words { color: transparent; -webkit-text-stroke: .6px #ffffffe6; animation: fade .36s var(--settle) calc(var(--clock) + var(--lettered) + var(--i)*70ms + 60ms) both; }
 .words * { color: transparent !important; text-decoration: none !important; background: none !important; }
 .words h1,.words h1 * { color: #fff !important; -webkit-text-stroke: 0; }
 .words svg { stroke: #fff; }
-.width,.slack,.gap { position: absolute; height: 7px; font: 8.5px/13px var(--font-mono),monospace; letter-spacing: .06em; font-weight: 400; animation: fade .3s var(--settle) calc(.9s + var(--i)*.11s) both,unblock .24s var(--settle) var(--lettered) forwards; }
-.width { background: linear-gradient(#fff,#fff) 0 50%/100% 1px no-repeat,linear-gradient(#fff,#fff) 0 0/1px 100% no-repeat,linear-gradient(#fff,#fff) 100% 0/1px 100% no-repeat; animation-name: fade,measure,unblock; animation-duration: .3s,.9s,.3s; animation-timing-function: var(--settle),var(--settle),var(--settle); animation-delay: calc(.86s + var(--i)*.11s),calc(var(--placed) + var(--m)*.32s),calc(var(--lettered) + var(--i)*70ms); animation-fill-mode: both,both,forwards; }
-.width::after,.slack::after,.gap::after { content: attr(data-value); position: absolute; padding-inline: 4px; background: #fff; color: var(--blueprint); border-radius: 2px; white-space: nowrap; }
+
+/* Annotations: measured gaps, runs between neighbours, sizes, and the paragraph width being taken. */
+.width,.slack,.gap,.run,.size { opacity: .8; font: 8.5px/13px var(--font-mono),monospace; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.width::after,.slack::after,.gap::after,.run::after { content: attr(data-value); position: absolute; padding-inline: 4px; background: #fff; color: var(--blueprint); border-radius: 2px; white-space: nowrap; }
+.width { height: 7px; background: linear-gradient(#fff,#fff) 0 50%/100% 1px no-repeat,linear-gradient(#fff,#fff) 0 0/1px 100% no-repeat,linear-gradient(#fff,#fff) 100% 0/1px 100% no-repeat; animation-name: rise,measure,unblock; animation-duration: .3s,.9s,.3s; animation-timing-function: var(--settle),var(--settle),var(--settle); animation-delay: calc(var(--clock) + .86s + var(--i)*.11s),calc(var(--clock) + var(--placed) + var(--m)*.32s),calc(var(--clock) + var(--lettered) + var(--i)*70ms); animation-fill-mode: both,both,forwards; }
 .width::after { left: 50%; top: -3px; translate: -50% 0; }
-.slack { background: repeating-linear-gradient(to right,#fff 0 3px,transparent 3px 6px) 0 50%/100% 1px no-repeat,linear-gradient(#fff,#fff) 100% 0/1px 100% no-repeat; }
+.slack { height: 7px; background: repeating-linear-gradient(to right,#fff 0 3px,transparent 3px 6px) 0 50%/100% 1px no-repeat,linear-gradient(#fff,#fff) 100% 0/1px 100% no-repeat; animation: unblock .3s var(--settle) calc(var(--clock) + var(--lettered) + var(--i)*70ms) forwards; }
 .slack::after { left: 50%; bottom: 9px; translate: -50% 0; }
-.gap { background: repeating-linear-gradient(to bottom,#fff 0 3px,transparent 3px 6px) 50% 0/1px 100% no-repeat,linear-gradient(#fff,#fff) 0 0/100% 1px no-repeat,linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat; }
+.gap { width: 7px; translate: -3px 0; background: repeating-linear-gradient(to bottom,#fff 0 3px,transparent 3px 6px) 50% 0/1px 100% no-repeat,linear-gradient(#fff,#fff) 0 0/100% 1px no-repeat,linear-gradient(#fff,#fff) 0 100%/100% 1px no-repeat; animation: drop .36s var(--rule) calc(var(--clock) + var(--at)) both,unblock .24s var(--settle) calc(var(--clock) + var(--lettered) + var(--i)*70ms) forwards; }
 .gap::after { right: 10px; top: 50%; translate: 0 -50%; }
-.progress { position: fixed; left: 0; top: 0; padding: 0 5px; background: #fff; color: var(--blueprint); border: 1px solid var(--blueprint); border-radius: 2px; font: 9.5px/15px var(--font-mono),monospace; }
-.scanline { display: none; position: absolute; top: var(--wipe); left: 0; right: 0; height: 3px; translate: 0 -1px; background: linear-gradient(#00d4ff,#fff 45% 55%,#ff4dd8); box-shadow: 0 0 10px #ffffff8c; }
+.flip::after { right: auto; left: 10px; }
+.run { background: repeating-linear-gradient(to right,#fff 0 3px,transparent 3px 6px) 0 50%/100% 1px no-repeat,linear-gradient(#fff,#fff) 0 0/1px 100% no-repeat,linear-gradient(#fff,#fff) 100% 0/1px 100% no-repeat; animation: stretch .36s var(--rule) calc(var(--clock) + var(--at)) both,unblock .24s var(--settle) calc(var(--clock) + var(--lettered) + var(--i)*70ms) forwards; }
+.run::after { left: 50%; bottom: 9px; translate: -50% 0; }
+.size { translate: -50% 0; padding: 0 4px; border-radius: 2px; background: #fff; color: var(--blueprint); white-space: nowrap; animation: rise .3s var(--settle) calc(var(--clock) + var(--at)) both,unblock .24s var(--settle) calc(var(--clock) + var(--lettered) + var(--i)*70ms) forwards; }
+.keep { animation: rise .3s var(--settle) calc(var(--clock) + var(--at)) both; }
+
+/* The wipe: a scanline with blue caps, and the progress pill that trails the pointer. */
+.progress { position: fixed; left: 0; top: 0; padding: 0 5px; background: #fff; color: var(--blueprint); border: 1px solid var(--blueprint); border-radius: 2px; font: 9.5px/15px var(--font-mono),monospace; letter-spacing: .06em; font-variant-numeric: tabular-nums; white-space: nowrap; transform-origin: left top; transition: opacity .28s var(--settle), scale .28s var(--settle); }
+.gone { opacity: 0; scale: .9; }
+.scanline { display: none; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(#00d4ff,#fff 45% 55%,#ff4dd8); box-shadow: 0 0 10px #ffffff8c; will-change: transform; }
+.scanline::before,.scanline::after { content: ""; position: absolute; top: -1px; width: 24px; height: 3px; background: var(--blueprint); }
+.scanline::before { left: 0; }
+.scanline::after { right: 0; }
 .intro[data-wiping] .scanline { display: block; }
+.intro[data-stage="done"] .scanline { animation: unblock .42s var(--settle) .64s forwards; }
 .skip { position: absolute; top: -100px; left: 20px; background: #fff; color: #2e6fff; border: 1px solid currentColor; padding: 10px 16px; pointer-events: auto; }
 .skip:focus-visible { top: 20px; }
-@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+@keyframes fade { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } }
 @keyframes down { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
 @keyframes across { from { clip-path: inset(-8px 100% -8px 0); } to { clip-path: inset(-8px 0); } }
-@keyframes draw { from { clip-path: inset(-16px 100% -18px 0); opacity: .5; } to { clip-path: inset(-16px -160px -18px 0); opacity: 1; } }
-@keyframes shimmer { to { background-position: -120% 0,0 0,0 0; } }
+@keyframes draw { from { clip-path: inset(-2px 100% -2px 0); opacity: .5; } to { clip-path: inset(-2px); opacity: 1; } }
+@keyframes drop { from { clip-path: inset(0 -80px 100%); } to { clip-path: inset(-8px -80px); } }
+@keyframes stretch { from { clip-path: inset(-20px 100% -6px 0); } to { clip-path: inset(-20px -40px -6px -40px); } }
+@keyframes write { from { clip-path: inset(-6px 100% -6px -6px); } to { clip-path: inset(-6px); } }
+@keyframes shimmer { to { transform: translateX(65.4545%); } }
 @keyframes measure { 0%,30% { width: var(--full); } 58%,100% { width: var(--width); } }
 @keyframes unblock { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .intro { display: none; } }
 @media print { .intro { display: none; } }
 
-/* Pencil: lines and hatching go through the graphite filter; labels and lettering stay crisp. */
-.paper::before { filter: url(#pencil); }
-.column, .datum, .dimension, .width, .slack, .gap { filter: url(#pencil); }
-.block { filter: url(#pencil-heavy); }
+/* Pencil grain only on the long rules, and only where there is a pointer and room for it to read. */
+@media (hover: hover) and (min-width: 761px) {
+  .plate::before, .column, .datum { filter: url(#pencil-heavy); }
+}
