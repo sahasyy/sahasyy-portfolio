@@ -165,64 +165,6 @@ export function Scrollbar() {
   </div>;
 }
 
-/** A faint graphite line that follows the mouse and fades within half a second. */
-export function CursorTrail() {
-  const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const canvas = ref.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    const preference = matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)");
-    const life = 480;
-    let points: { x: number; y: number; t: number; tone: string }[] = [];
-    let frame = 0;
-    const tone = (x: number, y: number) => document.elementFromPoint(x, y)?.closest("#experience, #contact") ? "255,255,255" : "70,76,88";
-    const draw = (now: number) => {
-      frame = 0;
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
-      points = points.filter((point) => now - point.t < life);
-      ctx.lineCap = "round";
-      for (let i = 1; i < points.length; i++) {
-        const a = points[i - 1], b = points[i];
-        const fade = 1 - (now - b.t) / life;
-        ctx.strokeStyle = `rgba(${b.tone},${(fade * .38).toFixed(3)})`;
-        ctx.lineWidth = .6 + fade * .9;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      }
-      if (points.length) frame = requestAnimationFrame(draw);
-    };
-    let lastTone = { at: 0, value: "70,76,88" };
-    const move = (event: globalThis.PointerEvent) => {
-      if (event.pointerType !== "mouse" || !preference.matches) return;
-      const now = performance.now();
-      // Sampling the element under the pointer is not free, so refresh the ink colour a few times a second.
-      if (now - lastTone.at > 120) lastTone = { at: now, value: tone(event.clientX, event.clientY) };
-      const last = points[points.length - 1];
-      if (last && Math.hypot(last.x - event.clientX, last.y - event.clientY) < 2) return;
-      points.push({ x: event.clientX, y: event.clientY, t: now, tone: lastTone.value });
-      if (points.length > 90) points.shift();
-      if (!frame) frame = requestAnimationFrame(draw);
-    };
-    const clear = () => { points = []; };
-    const resize = () => {
-      const ratio = Math.min(devicePixelRatio || 1, 2);
-      canvas.width = Math.round(innerWidth * ratio); canvas.height = Math.round(innerHeight * ratio);
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    };
-    resize();
-    window.addEventListener("resize", resize);
-    window.addEventListener("pointermove", move, { passive: true });
-    window.addEventListener("scroll", clear, { passive: true });
-    document.documentElement.addEventListener("pointerleave", clear);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", resize); window.removeEventListener("pointermove", move);
-      window.removeEventListener("scroll", clear); document.documentElement.removeEventListener("pointerleave", clear);
-    };
-  }, []);
-  return <canvas ref={ref} className={s.trail} aria-hidden="true" />;
-}
-
 /**
  * Graphite filters for drafting lines. Noise nudges each stroke about a pixel off true,
  * and the same noise wears holes in it, so vector rules read as pencil on paper.

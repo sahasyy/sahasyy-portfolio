@@ -18,6 +18,9 @@ export type Experience = Detail & {
   color: string;
   status: "In the works" | "Wrapped";
   disciplines: Discipline[];
+  /** Only facts already stated in the entry; left out where there is nothing to say yet. */
+  stack?: string;
+  outcome?: string;
 };
 
 export type Discipline = "ml" | "research" | "systems" | "community" | "product" | "leadership";
@@ -31,7 +34,7 @@ export const experiences: Experience[] = [
   {
     id: "tmobile", title: "T-Mobile", role: "Machine Learning Engineer Intern",
     subtitle: "Core Billing Platform and Operations", dates: "May 2026 - Present",
-    category: "Engineering", start: 28, end: 36, color: "#ef4c9c", status: "In the works", disciplines: ["ml", "systems"],
+    category: "Engineering", start: 28, end: 36, color: "#ef4c9c", status: "In the works", disciplines: ["ml", "systems"], outcome: "Under way",
     image: "/tmobile-experience.svg",
     description: "Machine learning meets the systems that keep a network running.",
     paragraphs: ["Working as a Machine Learning Engineer Intern on T-Mobile's Core Billing Platform and Operations team.", "My work connects machine learning with billing-platform and operational workflows. I'm learning how large-scale internal systems are built, maintained, and supported in production, and documenting the experience along the way."],
@@ -40,7 +43,7 @@ export const experiences: Experience[] = [
   {
     id: "colossal", title: "Colossal Biosciences", role: "Machine Learning Engineer Intern",
     subtitle: "Machine learning, biology, and discovery", dates: "Jan 2026 - Present",
-    category: "Engineering", start: 24, end: 36, color: "#c5df86", status: "In the works", disciplines: ["ml", "research"],
+    category: "Engineering", start: 24, end: 36, color: "#c5df86", status: "In the works", disciplines: ["ml", "research"], stack: "Knowledge graphs, large language models", outcome: "Under way",
     image: "/colossal-cover.jpg",
     description: "Building at the intersection of biology and artificial intelligence.",
     paragraphs: ["Building a knowledge-augmented graph system and integrating large language models into the biomedical research pipeline.", "It's a chance to work on problems where better tools can change how scientists explore and connect information. I'm learning a lot about both the technology and the biology behind it."],
@@ -49,7 +52,7 @@ export const experiences: Experience[] = [
   {
     id: "hackutd", title: "HackUTD", role: "Sponsorships & Experience",
     subtitle: "A community built around making things", dates: "Jan 2025 - Present",
-    category: "Community", start: 12, end: 36, color: "#f2c778", status: "In the works", disciplines: ["community", "leadership"],
+    category: "Community", start: 12, end: 36, color: "#f2c778", status: "In the works", disciplines: ["community", "leadership"], outcome: "+30% project completion, +25% satisfaction",
     image: "/hackutd-2025.jpg",
     description: "Helping 1,500+ hackers find their people, learn something, and ship.",
     paragraphs: ["Designing technical workshops and experiences for 1,500+ hackers. Previously, as Experience Coordinator, I helped raise project completion by 30% and satisfaction by 25% through structured tutorials and hands-on support.", "Inspired by Hack The North's approach to quests and community, we built The Tavern: a hub that rewarded exploration, collaboration, and creative participation beyond the final submission."],
@@ -59,7 +62,7 @@ export const experiences: Experience[] = [
   {
     id: "acm", title: "ACM Research", role: "Research Director & Lead",
     subtitle: "Association for Computing Machinery at UT Dallas", dates: "Jan 2024 - Jan 2026",
-    category: "Research", start: 0, end: 24, color: "#8dacf9", status: "Wrapped", disciplines: ["research", "ml", "leadership"],
+    category: "Research", start: 0, end: 24, color: "#8dacf9", status: "Wrapped", disciplines: ["research", "ml", "leadership"], stack: "Hybrid CNN-GNN pipeline", outcome: "1st place; applications doubled to 400 a semester",
     image: "/research-banner-modal.jpg",
     description: "From my first research team to helping 80+ researchers do their best work.",
     paragraphs: ["As Research Director, I introduced a two-stage proposal review and weekly stand-ups, increasing project completion by 25% and doubling symposium turnout. Applications grew from 200 to 400 per semester, with a 10% acceptance rate.", "As Research Lead, I guided a five-member team to a first-place win with NeuroVision. Our hybrid CNN-GNN pipeline raised EEG classification accuracy from 65% to 75% and was adopted by six other research teams."],
@@ -69,7 +72,7 @@ export const experiences: Experience[] = [
   {
     id: "sola", title: "Sola", role: "Co-founder",
     subtitle: "Making research opportunities easier to find", dates: "Apr 2025 - Oct 2025",
-    category: "Building", start: 15, end: 21, color: "#c6a2f1", status: "Wrapped", disciplines: ["product", "ml", "leadership"],
+    category: "Building", start: 15, end: 21, color: "#c6a2f1", status: "Wrapped", disciplines: ["product", "ml", "leadership"], stack: "React, Next.js, Firebase, LangChain, OpenAI", outcome: "Telora finalists; 50+ beta users",
     image: "/sola-cover.png",
     description: "A semantic search engine connecting students with their next research opportunity.",
     paragraphs: ["We built a full-stack MVP with React, Next.js, Firebase, LangChain, and OpenAI, indexing more than 1,000 labs, clubs, and grants across universities.", "I led an eight-member cross-campus team with students from UT Austin and Purdue, onboarded 50+ beta users, and worked toward faculty pilots. What began as a Google Meet eventually took us to Miami as Telora finalists."],

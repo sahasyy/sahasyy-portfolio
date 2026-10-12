@@ -6,7 +6,6 @@ import type { Detail } from "./portfolio-data";
 import { interests } from "./portfolio-data";
 import s from "./drafting.module.css";
 
-const sections = ["identity", "experience", "projects", "outside", "contact"];
 const places = [
   { title: "Bombay", code: "BOM", lat: 19.076, lon: 72.878, note: "Where it began", image: "/mumbai.jpg", coordinates: "19°04′34″ N 72°52′40″ E" },
   { title: "Jersey City", code: "JYC", lat: 40.728, lon: -74.078, note: "Where I grew up", image: "/jersey.jpg", coordinates: "40°43′41″ N 74°04′41″ W" },
@@ -49,7 +48,9 @@ export function LifeStrip() {
   </div>;
 }
 
-export function PageMinimap({ active }: { active: string }) {
+export function PageMinimap({ active, sheets, src }: { active: string; sheets: { id: string; name: string; icon: string }[]; src: string }) {
+  const sections = sheets.map((sheet) => sheet.id);
+  const currentSheet = sheets.find((sheet) => sheet.id === active) ?? sheets[0];
   const dock = useRef<HTMLDivElement>(null);
   const ref = useRef<HTMLIFrameElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
@@ -128,9 +129,9 @@ export function PageMinimap({ active }: { active: string }) {
 
   if (!enabled) return null;
   return <div ref={dock} className={s.minimapDock} onPointerEnter={reveal} onFocus={reveal}><aside className={`${s.minimap} ${ready ? s.mapReady : ""}`} style={{ width: miniWidth, height }} aria-label="Page overview">
-    <div className={s.mapLabel}>{String(sections.indexOf(active) + 1).padStart(2, "0")} / {active === "outside" ? "Off the clock" : active}</div>
-    <iframe ref={ref} src="/?map" title="Miniature page preview" tabIndex={-1} aria-hidden="true" onLoad={measure} />
-    <div className={s.mapSeek} role="slider" aria-label="Scroll through page overview" aria-valuemin={1} aria-valuemax={5} aria-valuenow={sections.indexOf(active) + 1} aria-valuetext={active} tabIndex={0}
+    <div className={s.mapLabel}><span aria-hidden="true">{currentSheet.icon}</span>{currentSheet.name}</div>
+    <iframe ref={ref} src={src} title="Miniature page preview" tabIndex={-1} aria-hidden="true" onLoad={measure} />
+    <div className={s.mapSeek} role="slider" aria-label="Scroll through page overview" aria-valuemin={1} aria-valuemax={sections.length} aria-valuenow={sections.indexOf(active) + 1} aria-valuetext={currentSheet.name} tabIndex={0}
       onPointerDown={(event) => { dragging.current = true; event.currentTarget.setPointerCapture(event.pointerId); seek(event); }}
       onPointerMove={(event) => { if (dragging.current) seek(event); }}
       onPointerUp={() => { dragging.current = false; }} onPointerCancel={() => { dragging.current = false; }}
@@ -138,81 +139,169 @@ export function PageMinimap({ active }: { active: string }) {
         if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
           event.preventDefault();
           const current = sections.indexOf(active);
-          const index = event.key === "Home" ? 0 : event.key === "End" ? 4 : Math.max(0, Math.min(4, current + (event.key === "ArrowDown" ? 1 : -1)));
+          const index = event.key === "Home" ? 0 : event.key === "End" ? sections.length - 1 : Math.max(0, Math.min(sections.length - 1, current + (event.key === "ArrowDown" ? 1 : -1)));
           document.getElementById(sections[index])?.scrollIntoView();
         }
       }}><div ref={viewport} className={s.mapViewport} /></div>
   </aside></div>;
 }
 
+// x is measured from the column's left edge (negative reaches into the margin), y from the top of the section.
+// Photos without a desk position join the pile below the list.
 const photographs = [
-  { src: "/me.jpg", caption: "somewhere in between", width: 225, turn: -4, detail: -1 },
-  { src: "/sketch-card.jpg", caption: "one more page", width: 188, turn: 5, detail: 0 },
-  { src: "/cooking.jpg", caption: "made with love", width: 218, turn: -3, detail: 1 },
-  { src: "/idris-ling.jpg", caption: "the best company", width: 220, turn: 4, detail: -1 },
-  { src: "/jersey.jpg", caption: "a place called home", width: 196, turn: -6, detail: -1 },
-  { src: "/cooking1-card.jpg", caption: "worth the detour", width: 178, turn: 3, detail: 1 },
-  { src: "/mumbai.jpg", caption: "Bombay, always", width: 215, turn: -3, detail: -1 },
-  { src: "/poetry.png", caption: "a thought, on paper", width: 190, turn: 4, detail: 3 },
-  { src: "/sola-sahas-modal.jpg", caption: "an idea became a trip", width: 228, turn: -4, detail: -1 },
-  { src: "/utdallas.jpg", caption: "the next chapter", width: 194, turn: 5, detail: -1 },
-  { src: "/films-card.jpg", caption: "one more rewatch", width: 210, turn: -3, detail: 2 },
-  { src: "/parkguard-modal.jpg", caption: "built with these people", width: 238, turn: 2, detail: -1 },
+  { src: "/me.jpg", caption: "somewhere in between", ratio: 1, width: 172, turn: -3, desk: { x: 640, y: 96 }, detail: -1 },
+  { src: "/dallas.jpg", caption: "for the time being", ratio: .667, width: 222, turn: 3, desk: { x: 792, y: 52 }, detail: -1 },
+  { src: "/idris-ling.jpg", caption: "the best company", ratio: .94, width: 166, turn: -2, desk: { x: 968, y: 124 }, detail: -1 },
+  { src: "/jersey.jpg", caption: "a place called home", ratio: 1.08, width: 152, turn: 4, desk: { x: 676, y: 318 }, detail: -1 },
+  { src: "/hackutd2-drawer.jpg", caption: "lost in the pages", ratio: .667, width: 232, turn: -2, desk: { x: 824, y: 296 }, detail: -1 },
+  { src: "/utdallas.jpg", caption: "the next chapter", ratio: .97, width: 150, turn: 3, desk: { x: 1012, y: 350 }, detail: -1 },
+  { src: "/mumbai.jpg", caption: "Bombay, always", ratio: 1.03, width: 152, turn: -4, desk: { x: -186, y: 206 }, detail: -1 },
+  { src: "/sketch-card.jpg", caption: "one more page", ratio: .83, width: 162, turn: 3, desk: { x: -178, y: 430 }, detail: 0 },
+  { src: "/cooking.jpg", caption: "made with love", ratio: .71, width: 212, turn: -3, desk: { x: -150, y: 636 }, detail: 1 },
+  { src: "/poetry.png", caption: "a thought, on paper", ratio: 1.07, width: 152, turn: 5, desk: { x: 58, y: 586 }, detail: 3 },
+  { src: "/sola-sahas-modal.jpg", caption: "an idea became a trip", ratio: .48, width: 244, turn: -2, desk: { x: 184, y: 668 }, detail: -1 },
+  { src: "/cooking1-card.jpg", caption: "worth the detour", ratio: .72, width: 192, turn: 3, desk: { x: 404, y: 596 }, detail: 1 },
+  { src: "/films-card.jpg", caption: "one more rewatch", ratio: .67, width: 204, turn: -4, desk: { x: 566, y: 706 }, detail: 2 },
+  { src: "/telora-sola.png", caption: "a room full of builders", ratio: .74, width: 202, turn: 2, desk: { x: 746, y: 612 }, detail: -1 },
+  { src: "/parkguard-modal.jpg", caption: "built with these people", ratio: .75, width: 192, turn: -3, desk: { x: 928, y: 700 }, detail: -1 },
 ];
+type Photograph = typeof photographs[number];
+type Spot = { left: number; top: number; width: number };
 
-function Photo({ photo, index, onOpen, bringToFront }: { photo: typeof photographs[number]; index: number; onOpen: (item: Detail) => void; bringToFront: () => number }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const drag = useRef<{ x: number; y: number; dx: number; dy: number; moved: boolean } | null>(null);
+const FRAME = 9, FOOT = 38;
+const cardHeight = (photo: Photograph, width: number) => FRAME + (width - FRAME * 2) * photo.ratio + FOOT;
+// Small, stable offsets so the compact piles look dropped rather than gridded.
+const jitter = (index: number, spread: number) => Math.sin(index * 12.9898) * spread;
+
+/** Places every photograph in section coordinates for the current width. */
+function arrange(sectionWidth: number, columnLeft: number, columnWidth: number, listBottom: number): Spot[] {
+  if (sectionWidth >= 1100) {
+    const scale = Math.min(1, sectionWidth / 1440 + .08);
+    return photographs.map((photo) => {
+      const width = Math.round(photo.width * scale);
+      // Keep clear of the minimap docked at the right edge.
+      const left = Math.max(10, Math.min(sectionWidth - width - 150, columnLeft + photo.desk.x * (columnWidth / 1004)));
+      return { left, top: photo.desk.y, width };
+    });
+  }
+  const columns = sectionWidth < 640 ? 2 : sectionWidth < 900 ? 3 : 4;
+  const width = Math.min(sectionWidth < 640 ? 158 : 184, (sectionWidth - 20) / columns + 26);
+  const step = (sectionWidth - width - 20) / (columns - 1);
+  const rowHeight = width * (sectionWidth < 640 ? .86 : .78);
+  return photographs.map((photo, index) => {
+    const row = Math.floor(index / columns), column = index % columns;
+    return {
+      left: Math.max(6, Math.min(sectionWidth - width - 6, 10 + column * step + jitter(index, 10))),
+      top: listBottom + 34 + row * rowHeight + (column % 2) * rowHeight * .28 + jitter(index + 3, 12),
+      width,
+    };
+  });
+}
+
+function Photo({ photo, index, spot, onOpen, raise }: { photo: Photograph; index: number; spot: Spot; onOpen: (item: Detail) => void; raise: () => number }) {
+  const drag = useRef<{ x: number; y: number; dx: number; dy: number; lastX: number; lastT: number } | null>(null);
   const offset = useRef({ x: 0, y: 0 });
   const moved = useRef(false);
   const open = () => onOpen(photo.detail >= 0 ? interests[photo.detail] : {
     id: photo.src, title: photo.caption, subtitle: "Off the clock / A personal photograph", image: photo.src,
     description: photo.caption, paragraphs: [], links: [],
   });
+  const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const aim = (node: HTMLElement, clientX: number, clientY: number, strength: number) => {
+    const bounds = node.getBoundingClientRect();
+    const x = Math.max(-.5, Math.min(.5, (clientX - bounds.left) / bounds.width - .5));
+    const y = Math.max(-.5, Math.min(.5, (clientY - bounds.top) / bounds.height - .5));
+    node.style.setProperty("--rx", `${(-y * strength).toFixed(2)}deg`);
+    node.style.setProperty("--ry", `${(x * strength).toFixed(2)}deg`);
+    node.style.setProperty("--mx", `${((x + .5) * 100).toFixed(1)}%`);
+    node.style.setProperty("--my", `${((y + .5) * 100).toFixed(1)}%`);
+  };
 
-  return <button ref={ref} className={s.polaroid} style={{ "--turn": `${photo.turn}deg`, "--photo-width": `${photo.width}px`, "--column": index % 3, "--row": Math.floor(index / 3), "--index": index, "--tone": `${index * 16}deg` } as CSSProperties}
+  return <button className={s.polaroid} data-photo=""
+    style={{ left: spot.left, top: spot.top, width: spot.width, height: cardHeight(photo, spot.width), zIndex: index + 1, "--turn": `${photo.turn}deg`, "--order": index, "--tone": `${index * 16}deg` } as CSSProperties}
     aria-label={`View photo: ${photo.caption}. Drag to rearrange.`}
+    onPointerEnter={(event) => {
+      if (event.pointerType !== "mouse") return;
+      event.currentTarget.style.zIndex = `${raise()}`;
+      event.currentTarget.dataset.lifted = "";
+    }}
     onPointerDown={(event) => {
       moved.current = false;
       if (event.pointerType !== "mouse" || event.button !== 0) return;
-      drag.current = { x: event.clientX, y: event.clientY, dx: offset.current.x, dy: offset.current.y, moved: false };
+      drag.current = { x: event.clientX, y: event.clientY, dx: offset.current.x, dy: offset.current.y, lastX: event.clientX, lastT: performance.now() };
       event.currentTarget.setPointerCapture(event.pointerId);
-      event.currentTarget.style.zIndex = `${bringToFront()}`;
-      event.currentTarget.dataset.held = "true";
+      event.currentTarget.style.zIndex = `${raise()}`;
+      event.currentTarget.dataset.held = "";
     }}
     onPointerMove={(event) => {
-      if (drag.current) {
-        const dx = event.clientX - drag.current.x;
-        const dy = event.clientY - drag.current.y;
-        if (Math.abs(dx) + Math.abs(dy) > 5) moved.current = true;
-        const node = event.currentTarget;
-        const wall = node.parentElement;
-        if (!wall) return;
-        offset.current = {
-          x: Math.max(12 - node.offsetLeft, Math.min(wall.clientWidth - node.offsetLeft - node.offsetWidth - 12, drag.current.dx + dx)),
-          y: Math.max(12 - node.offsetTop, Math.min(wall.clientHeight - node.offsetTop - node.offsetHeight - 12, drag.current.dy + dy)),
-        };
-        event.currentTarget.style.setProperty("--dx", `${offset.current.x}px`);
-        event.currentTarget.style.setProperty("--dy", `${offset.current.y}px`);
-      } else if (event.pointerType === "mouse" && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const x = (event.clientX - bounds.left) / bounds.width - .5;
-        const y = (event.clientY - bounds.top) / bounds.height - .5;
-        event.currentTarget.style.setProperty("--rx", `${-y * 10}deg`);
-        event.currentTarget.style.setProperty("--ry", `${x * 10}deg`);
-      }
+      const node = event.currentTarget;
+      if (event.pointerType !== "mouse" || still()) return;
+      if (!drag.current) { aim(node, event.clientX, event.clientY, 12); return; }
+      const dx = event.clientX - drag.current.x, dy = event.clientY - drag.current.y;
+      if (Math.abs(dx) + Math.abs(dy) > 5) moved.current = true;
+      const wall = node.parentElement;
+      if (!wall) return;
+      offset.current = {
+        x: Math.max(6 - spot.left, Math.min(wall.clientWidth - spot.left - node.offsetWidth - 6, drag.current.dx + dx)),
+        y: Math.max(-spot.top, Math.min(wall.clientHeight - spot.top - node.offsetHeight, drag.current.dy + dy)),
+      };
+      // Swing with the throw: horizontal speed leans the paper, like it is held by the top edge.
+      const now = performance.now();
+      const speed = (event.clientX - drag.current.lastX) / Math.max(8, now - drag.current.lastT);
+      drag.current.lastX = event.clientX; drag.current.lastT = now;
+      node.style.setProperty("--swing", `${Math.max(-9, Math.min(9, speed * 7)).toFixed(2)}deg`);
+      node.style.setProperty("--dx", `${offset.current.x}px`);
+      node.style.setProperty("--dy", `${offset.current.y}px`);
+      aim(node, event.clientX, event.clientY, 16);
     }}
-    onPointerUp={(event) => { drag.current = null; delete event.currentTarget.dataset.held; }}
-    onPointerCancel={(event) => { drag.current = null; delete event.currentTarget.dataset.held; }}
-    onPointerLeave={(event) => { event.currentTarget.style.setProperty("--rx", "0deg"); event.currentTarget.style.setProperty("--ry", "0deg"); }}
+    onPointerUp={(event) => { drag.current = null; delete event.currentTarget.dataset.held; event.currentTarget.style.setProperty("--swing", "0deg"); }}
+    onPointerCancel={(event) => { drag.current = null; delete event.currentTarget.dataset.held; event.currentTarget.style.setProperty("--swing", "0deg"); }}
+    onPointerLeave={(event) => {
+      if (drag.current) return;
+      delete event.currentTarget.dataset.lifted;
+      ["--rx", "--ry"].forEach((name) => event.currentTarget.style.setProperty(name, "0deg"));
+    }}
     onClick={(event) => { if (!moved.current || event.detail === 0) open(); }}>
-    <span className={s.photoImage}><Image src={photo.src} alt="" fill sizes="(max-width: 640px) 42vw, 240px" draggable={false} /><span className={s.photoSheen} /></span><span className={s.scrawl}>{photo.caption}</span>
+    <span className={s.photoImage}><Image src={photo.src} alt="" fill sizes="(max-width: 640px) 160px, 244px" draggable={false} /></span>
+    <span className={s.photoLight} />
+    <span className={s.scrawl}>{photo.caption}</span>
   </button>;
 }
 
+/** The personal board: overlapping prints around and below the list. Hover lifts a print to the top; drag moves it. */
 export function PhotoWall({ onOpen }: { onOpen: (item: Detail) => void }) {
-  const topLayer = useRef(20);
-  return <div className={s.photoWall} aria-label="Pictures, off the clock">{photographs.map((photo, index) => <Photo key={photo.src} photo={photo} index={index} onOpen={onOpen} bringToFront={() => ++topLayer.current} />)}</div>;
+  const wall = useRef<HTMLDivElement>(null);
+  const topLayer = useRef(photographs.length + 1);
+  const [layout, setLayout] = useState<{ spots: Spot[]; offset: number; height: number } | null>(null);
+  const [settled, setSettled] = useState(false);
+
+  useEffect(() => {
+    const node = wall.current;
+    const section = node?.closest("section");
+    const list = section?.querySelector("ul");
+    if (!node || !section || !list) return;
+    // Measured directly rather than on an animation frame: background tabs pause frames, and the board must not wait on them.
+    const measure = () => {
+      const box = section.getBoundingClientRect();
+      const column = list.parentElement!.getBoundingClientRect();
+      const offset = node.getBoundingClientRect().top - box.top;
+      const listBottom = list.getBoundingClientRect().bottom - box.top;
+      const spots = arrange(box.width, column.left - box.left, column.width, listBottom);
+      const bottom = Math.max(...spots.map((spot, index) => spot.top + cardHeight(photographs[index], spot.width)));
+      setLayout({ spots, offset, height: Math.max(0, bottom - offset + 24) });
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(section);
+    measure();
+    const reveal = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setSettled(true); reveal.disconnect(); } }, { rootMargin: "0px 0px -15% 0px" });
+    reveal.observe(section);
+    return () => { observer.disconnect(); reveal.disconnect(); };
+  }, []);
+
+  return <div ref={wall} className={s.photoWall} data-settled={settled || undefined} style={{ height: layout?.height ?? 900 }} aria-label="Pictures, off the clock">
+    {layout && photographs.map((photo, index) => <Photo key={photo.src} photo={photo} index={index} onOpen={onOpen} raise={() => ++topLayer.current}
+      spot={{ ...layout.spots[index], top: layout.spots[index].top - layout.offset }} />)}
+  </div>;
 }
 
 export function PlacesMap() {
@@ -244,7 +333,18 @@ export function PlacesMap() {
 
 export function RevisionBlock() {
   return <div className={s.revisionBlock}>
-    <table><caption className={s.srOnly}>Portfolio revisions</caption><thead><tr><th>Rev</th><th>Description</th></tr></thead><tbody><tr><td>P3 ◆</td><td>Drafting sheet, timeline, photographs, keepsake</td></tr><tr><td>P2</td><td>Machine learning, research, and a growing body of work</td></tr><tr><td>P1</td><td>The first portfolio. A place to put things.</td></tr></tbody></table>
-    <dl><div><dt>Project</dt><dd>sahassharma.com · a personal portfolio</dd></div><div><dt>Drawn by</dt><dd>Sahas Sharma</dd></div><div><dt>Checked by</dt><dd>whoever reads this far</dd></div><div><dt>Scale</dt><dd>1:1</dd></div><div><dt>Sheet</dt><dd>05 of 05</dd></div><div><dt>Reference</dt><dd><a href="https://imdaryl.com/" target="_blank" rel="noopener noreferrer">imdaryl.com ↗</a></dd></div><div><dt>Issue</dt><dd>P3 / Local study</dd></div></dl>
+    <table><caption className={s.srOnly}>Portfolio revisions</caption><thead><tr><th>Rev</th><th>Description</th></tr></thead><tbody>
+      <tr><td>P4 ◆</td><td>Work sheets, margin notes, a stub with your number on it</td></tr>
+      <tr><td>P3</td><td>Drafting sheet, timeline, photographs, keepsake</td></tr>
+      <tr><td>P2</td><td>Machine learning, research, and a growing body of work</td></tr>
+      <tr><td>P1</td><td>The first portfolio. A place to put things.</td></tr>
+    </tbody></table>
+    <dl>
+      <div><dt>Project</dt><dd>sahassharma.com · a drafting sheet</dd></div>
+      <div><dt>Drawn by</dt><dd>Sahas Sharma</dd></div><div><dt>Checked by</dt><dd>whoever reads this far</dd></div>
+      <div><dt>Scale</dt><dd>1:1</dd></div><div><dt>Sheet</dt><dd>05 of 05</dd></div>
+      <div><dt>Drawn on</dt><dd>11 Oct 2026</dd></div><div><dt>Issue</dt><dd>P4</dd></div>
+      <div className={s.revisionReference}><dt>After</dt><dd><a href="https://imdaryl.com/" target="_blank" rel="noopener noreferrer">imdaryl.com ↗</a></dd></div>
+    </dl>
   </div>;
 }

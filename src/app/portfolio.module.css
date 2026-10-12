@@ -362,3 +362,91 @@
 
 /* Phones: the tile number and the cover's own footnote shared a corner */
 @media (max-width: 760px), (hover: none) { .wallCell .coverBottom { display: none; } }
+
+/* ---- P4: header detail ---- */
+.topbarDivider { width: 1px; height: 18px; background: #d7dae0; }
+.topbarRight .iconLink { display: inline-grid; place-items: center; color: #3b4048; }
+.topbarRight .iconLink:hover { color: var(--blue); }
+.resumeLink svg { display: none; }
+.bio a svg { vertical-align: -2px; margin-right: 1px; }
+@media (max-width: 1000px) { .clock { display: flex; } }
+@media (max-width: 760px) { .clockCity, .clockPin { display: none; } .resumeLink > span, .mailLink > span { display: none; } .resumeLink svg { display: block; } .topbarRight { gap: 14px; } }
+@media (max-width: 480px) { .topbarRight .iconLink { display: none; } .topbarRight { gap: 13px; } }
+
+/* ---- P4: the reel, 16:9 and numbered, with covers that keep moving ---- */
+.mosaic { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+.mosaicTile { aspect-ratio: 16 / 9; color: inherit; }
+.mosaicTile:last-child { display: block; }
+.shotNumber { position: absolute; left: 12px; bottom: 10px; z-index: 3; font: 9px var(--font-mono), monospace; color: #fff; mix-blend-mode: difference; pointer-events: none; }
+.mosaic[data-playing="true"] .waveform path { animation: breathe 3.6s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.mosaic[data-playing="true"] .waveform path:nth-child(2n) { animation-duration: 4.4s; animation-delay: -1.2s; }
+.mosaic[data-playing="true"] .waveform path:nth-child(3n) { animation-duration: 5.2s; animation-delay: -2.1s; }
+.mosaic[data-playing="true"] .echoOrb { animation: orbit 18s linear infinite; }
+.mosaic[data-playing="true"] .catchupCards > span { animation: bob 4.8s ease-in-out infinite; }
+.mosaic[data-playing="true"] .catchupCards > span:nth-child(2) { animation-delay: -1.6s; }
+.mosaic[data-playing="true"] .catchupCards > span:nth-child(3) { animation-delay: -3.2s; }
+.mosaic[data-playing="true"] .detectionBox { animation: scan 2.8s steps(1) infinite; }
+.mosaic[data-playing="true"] .secureCheck path:last-child { stroke-dasharray: 80; animation: tick 4s ease-in-out infinite; }
+.mosaic[data-playing="true"] .photoCover img, .mosaic[data-playing="true"] .docu img, .mosaic[data-playing="true"] .fox img, .mosaic[data-playing="true"] .fingers img { animation: drift 16s ease-in-out infinite alternate; }
+@keyframes breathe { 50% { transform: scaleY(.78); } }
+@keyframes orbit { to { transform: translate(-50%, -50%) rotate(335deg); } }
+@keyframes bob { 50% { translate: 0 -5%; } }
+@keyframes scan { 0%, 100% { opacity: 1; } 46% { opacity: .55; } }
+@keyframes tick { 0%, 15% { stroke-dashoffset: 80; } 45%, 100% { stroke-dashoffset: 0; } }
+@keyframes drift { from { transform: scale(1.02); } to { transform: scale(1.09) translate(-1.5%, -1%); } }
+@media (max-width: 760px) { .mosaic { grid-template-columns: 1fr; } .mosaicTile { aspect-ratio: 16 / 9; } .mosaic .coverTop > span, .mosaic .coverBottom { display: flex; } }
+@media (prefers-reduced-motion: reduce) { .mosaic * { animation: none !important; } }
+
+/* ---- P4: changelog margins, links, and the phone card ---- */
+.timelineRoot { position: relative; }
+.marginNotes { position: absolute; inset: 0; pointer-events: none; }
+.marginNote { position: absolute; left: calc((100% - 100vw) / 2 + 24px); width: 152px; white-space: nowrap; display: flex; flex-direction: column; font-family: var(--font-hand), cursive; font-size: 13px; line-height: 20px; color: #5c6470; }
+.marginNote b { color: #5b8cff; font-weight: 400; }
+.marginNote svg { width: 100px; height: 50px; margin-top: 12px; color: #6b7482; filter: url(#pencil-heavy); }
+.marginRight { left: auto; right: calc((100% - 100vw) / 2 + 24px); }
+@media (max-width: 1359px) { .marginNotes { display: none; } }
+.openProject { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.openProject:hover { color: #a5b9ff; }
+.groupToggle > svg { color: #7f8796; }
+.experienceRow { color: inherit; }
+.experienceRow:hover { color: inherit; }
+.miniTrack { display: none; }
+@media (max-width: 760px) {
+  .timelineViewer { display: flex; flex-direction: column; }
+  .experienceImage { order: 0; }
+  .timelineControls { order: 1; }
+  .miniTrack { order: 2; display: block; padding: 2px 16px 16px; }
+  .experienceSummary { order: 3; }
+  .timeline { display: none; }
+  .miniLine { display: block; position: relative; height: 2px; margin: 10px 0 9px; background: #2c313b; }
+  .miniLine::before { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--at); background: #6d8dff; transition: width .4s; }
+  .miniLine i { position: absolute; top: 50%; left: var(--at); width: 12px; height: 12px; border-radius: 50%; background: #6d8dff; box-shadow: 0 0 0 3px #6d8dff40; translate: -50% -50%; transition: left .4s; }
+  .miniYears { display: flex; justify-content: space-between; font: 9px var(--font-mono), monospace; color: #7c8494; }
+  .experienceSummary > p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .experienceRow { grid-template-columns: 1fr auto; grid-template-areas: "icons date" "pill pill" "copy copy"; row-gap: 10px; padding: 20px 4px; }
+  .experienceRow > .rowDisciplines { display: inline-flex; grid-area: icons; }
+  .experienceRow > .rowDates { grid-area: date; text-align: right; font-size: 9px; }
+  .experienceRow > .statusPill { grid-area: pill; justify-self: start; }
+  .experienceRow > .rowCopy { grid-area: copy; }
+  .experienceRow > svg { display: none; }
+}
+
+/* ---- P4: experiments, justified rows ---- */
+.projectWall { display: block; grid-auto-rows: initial; }
+.wallRow { display: flex; width: 100%; }
+.wallCell { position: relative; flex: 1 1 0; min-width: 0; display: block; overflow: hidden; color: inherit; }
+.wallCell > .cover { position: absolute; inset: 0; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.wallCell .coverBottom { display: none; }
+
+/* ---- P4: the stub, filled in ---- */
+.ticketDetails > strong { display: flex; align-items: baseline; gap: 6px; font-variant-numeric: tabular-nums; }
+.ticketDetails > strong small { font: 9px var(--font-mono), monospace; letter-spacing: 0; color: #8493a6; }
+.ticketDetails dd { text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ticketDetails > p { font-family: var(--font-hand), cursive; font-size: 12px; margin-top: 8px; }
+
+/* ---- P4: footer ---- */
+.footerLinks .iconLink { display: inline-grid; place-items: center; }
+.footerBottom > span { display: inline-flex; gap: 6px; }
+/* Phones: numbers only on the wall, one set of dates on the card, no hover affordance over the frame */
+@media (max-width: 760px) { .counterDates, .experienceImage .imageAction { display: none; } }
+@media (max-width: 760px), (hover: none) { .wallCaption { display: none; } .wallNumber { font-size: 8px; left: 8px; bottom: 7px; } }

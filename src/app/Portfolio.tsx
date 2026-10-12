@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import Image, { MiniatureContext } from "./PortfolioMedia";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type PointerEvent } from "react";
 import { disciplineNames, experiences, interests, projects, type Detail, type Discipline, type Experience, type Project } from "./portfolio-data";
@@ -7,17 +8,11 @@ import s from "./portfolio.module.css";
 import { GeoLabel, LifeStrip, PageMinimap, PhotoWall, PlacesMap, RevisionBlock } from "./DraftingDetails";
 import BlueprintIntro from "./BlueprintIntro";
 import MeasurementOverlay from "./MeasurementOverlay";
-import { CursorTrail, PencilFilters, Rulers, Scrollbar } from "./SheetChrome";
+import { PencilFilters, Rulers, Scrollbar } from "./SheetChrome";
 
-const sheets = [
-  { id: "identity", name: "Identity" },
-  { id: "experience", name: "Changelog" },
-  { id: "projects", name: "Experiments" },
-  { id: "outside", name: "Off the clock" },
-  { id: "contact", name: "Contact" },
-];
+type IconName = "arrow" | "mail" | "close" | "play" | "pause" | "left" | "right" | "ticket" | "github" | "linkedin" | "resume" | "back";
 
-function Icon({ name = "arrow", size = 16 }: { name?: "arrow" | "mail" | "close" | "play" | "pause" | "left" | "right" | "ticket"; size?: number }) {
+export function Icon({ name = "arrow", size = 16 }: { name?: IconName; size?: number }) {
   const paths = {
     arrow: <><path d="M5 11h12M12 6l5 5-5 5" /></>,
     mail: <><rect x="3" y="5" width="16" height="12" rx="1" /><path d="m3 6 8 6 8-6" /></>,
@@ -27,6 +22,10 @@ function Icon({ name = "arrow", size = 16 }: { name?: "arrow" | "mail" | "close"
     left: <><path d="M17 11H5m5-5-5 5 5 5" /></>,
     right: <><path d="M5 11h12m-5-5 5 5-5 5" /></>,
     ticket: <><path d="M3 5h16v4a2 2 0 0 0 0 4v4H3v-4a2 2 0 0 0 0-4Z" /><path d="M14 5v12" strokeDasharray="2 2" /></>,
+    github: <path d="M8.3 18.4c-3.6 1.1-3.6-1.8-5-2.2m10 4.1v-2.8a2.4 2.4 0 0 0-.7-1.9c2.3-.3 4.7-1.1 4.7-5a3.9 3.9 0 0 0-1.1-2.7 3.6 3.6 0 0 0-.1-2.7s-.9-.3-2.9 1.1a10 10 0 0 0-5.2 0C6 4.9 5.1 5.2 5.1 5.2A3.6 3.6 0 0 0 5 7.9a3.9 3.9 0 0 0-1.1 2.7c0 3.9 2.4 4.7 4.7 5a2.4 2.4 0 0 0-.7 1.9v2.8" />,
+    linkedin: <><rect x="3.5" y="3.5" width="15" height="15" rx="2" /><path d="M7.5 10v5M7.5 7.3v.01M10.8 15v-5M10.8 12.4a2.3 2.3 0 0 1 4.4-1v3.6" /></>,
+    resume: <><path d="M6 3.5h7l3.5 3.5v11.5H6Z" /><path d="M13 3.5V7h3.5M8.5 11h5.5M8.5 14h5.5" /></>,
+    back: <><path d="M17 11H5m5-5-5 5 5 5" /></>,
   };
   return <svg width={size} height={size} viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[name]}</svg>;
 }
@@ -84,21 +83,22 @@ function DallasClock() {
   }, []);
   useEffect(() => {
     const controller = new AbortController();
-    const load = async () => {
-      if (document.hidden) return;
+    // The first reading always loads; later refreshes skip tabs nobody is looking at.
+    const load = async (refresh = false) => {
+      if (refresh && document.hidden) return;
       try {
         const response = await fetch("/api/weather", { signal: controller.signal });
         if (response.ok) setWeather(await response.json());
       } catch { /* Weather is decoration; the clock stands on its own. */ }
     };
     void load();
-    const interval = window.setInterval(load, 15 * 60_000);
+    const interval = window.setInterval(() => load(true), 15 * 60_000);
     return () => { controller.abort(); window.clearInterval(interval); };
   }, []);
   const conditions = weather && `${weather.sky === "clear" ? (weather.day ? "Clear" : "Clear night") : weather.sky[0].toUpperCase() + weather.sky.slice(1)}, ${weather.temperature}°F in Dallas`;
   return <span className={s.clock} data-plot="note">
     <svg className={s.clockPin} width="12" height="12" viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true"><path d="M11 20s6-5.6 6-10.4a6 6 0 0 0-12 0C5 14.4 11 20 11 20Z" /><circle cx="11" cy="9.6" r="2" /></svg>
-    <span><GeoLabel place={2} />, <span className={s.clockTime}>{time ?? "--:--"}</span></span>
+    <span><span className={s.clockCity}><GeoLabel place={2} />, </span><span className={s.clockTime}>{time ?? "--:--"}</span></span>
     {weather && <span className={s.weather} title={conditions ?? undefined}><WeatherIcon {...weather} /><span className={s.srOnly}>{conditions}</span><span aria-hidden="true">{weather.temperature}°F</span></span>}
   </span>;
 }
@@ -138,13 +138,22 @@ function Cover({ project }: { project: Project }) {
   </div>;
 }
 
-function WorkMosaic({ onOpen }: { onOpen: (detail: Detail) => void }) {
-  return <div className={s.mosaic} aria-label="A selection of my work">
-    {[projects[2], projects[0], projects[3], projects[1], experiences[3], projects[4], projects[5], projects[6], experiences[4]].map((item) =>
-      <button key={item.id} data-plot="media" className={s.mosaicTile} onClick={() => onOpen(item)} aria-label={`View ${item.title}`}>
-        {"cover" in item ? <Cover project={item} /> : <div className={s.photoCover}><Image src={item.image} alt="" fill sizes="(max-width: 640px) 50vw, 34vw" /></div>}
-        <span className={s.tileCaption}>{item.title}<Icon /></span>
-      </button>,
+/** Fig 0.1: nine 16:9 cells, one piece of work each. Covers move gently while the reel is on screen. */
+function WorkMosaic() {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(([entry]) => { node.dataset.playing = String(entry.isIntersecting); }, { rootMargin: "80px 0px" });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+  return <div ref={ref} className={s.mosaic} aria-label="A selection of my work">
+    {[projects[2], projects[0], projects[3], projects[1], experiences[3], projects[4], projects[5], projects[6], experiences[4]].map((item, index) =>
+      <Link key={item.id} href={`/work/${item.id}`} data-plot="media" className={s.mosaicTile} aria-label={`${item.title}: ${item.description}`}>
+        {"cover" in item ? <Cover project={item} /> : <div className={s.photoCover}><Image src={item.image} alt="" fill sizes="(max-width: 760px) 100vw, 34vw" /></div>}
+        <span className={s.shotNumber} aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+      </Link>,
     )}
   </div>;
 }
@@ -173,7 +182,35 @@ function TimelineKeyframe({ index, selected, choose }: { index: number; selected
   </button>;
 }
 
-function ExperienceTimeline({ onOpen }: { onOpen: (detail: Detail) => void }) {
+type MarginNote = { side: "left" | "right"; top: number; title: string; lines: string[]; sketch: ReactNode };
+
+// Pencil asides for the wide margins beside the changelog. Each sketch points back into the drawing.
+const marginNotes: MarginNote[] = [
+  { side: "left", top: 120, title: "the frame", lines: ["one picture a chapter.", "the tabs underneath", "flip to field notes."],
+    sketch: <><rect x="4" y="6" width="58" height="36" rx="2" /><path d="M4 32l16-12 12 9 10-7 20 14" /><circle cx="48" cy="16" r="4" /><path d="M70 24c12 0 20-6 26-14m0 0-7 1m7-1-1 7" /></> },
+  { side: "left", top: 690, title: "keyframes", lines: ["a diamond is the month", "a chapter began.", "the bar runs to its end."],
+    sketch: <><path d="M4 28h92" /><path d="M24 20l8 8-8 8-8-8Z" /><path d="M24 28h44" strokeWidth="2.6" /><path d="M68 20l8 8-8 8-8-8Z" /><path d="M16 42v6M84 42v6" strokeDasharray="2 3" /></> },
+  { side: "left", top: 1150, title: "the rows", lines: ["newest first, always.", "sort or filter them;", "the count keeps score."],
+    sketch: <><path d="M4 10h70M4 24h70M4 38h70" /><path d="M84 8v34m0 0-5-6m5 6 5-6" /></> },
+  { side: "right", top: 730, title: "two tracks", lines: ["engineering on top,", "community below.", "most months, both."],
+    sketch: <><path d="M4 14h90M4 36h90" /><path d="M14 14h40" strokeWidth="2.6" /><path d="M40 36h48" strokeWidth="2.6" /><path d="M54 6v38" strokeDasharray="3 3" /></> },
+  { side: "right", top: 1030, title: "the pills", lines: ["amber: still going.", "outlined: wrapped,", "lessons kept."],
+    sketch: <><rect x="4" y="8" width="44" height="14" rx="7" /><rect x="4" y="30" width="44" height="14" rx="7" strokeDasharray="3 2" /><path d="M58 15h30m-6-5 6 5-6 5" /></> },
+  { side: "right", top: 1290, title: "hover a row", lines: ["a small print follows", "the cursor. click", "for the longer story."],
+    sketch: <><rect x="30" y="4" width="40" height="28" rx="2" /><path d="M36 26l9-8 7 5 6-4 8 7" /><path d="M48 34v6" /><path d="M14 46h72" /><path d="M46 40l4 6 3-3 4 4" /></> },
+];
+
+function MarginNotes() {
+  return <div className={s.marginNotes} aria-hidden="true">{marginNotes.map((note) =>
+    <div key={note.title} className={`${s.marginNote} ${note.side === "right" ? s.marginRight : ""}`} style={{ top: note.top }}>
+      <b>{note.title}</b>
+      {note.lines.map((line) => <span key={line}>{line}</span>)}
+      <svg viewBox="0 0 100 50" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round">{note.sketch}</svg>
+    </div>)}
+  </div>;
+}
+
+function ExperienceTimeline() {
   const [selected, setSelected] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [sort, setSort] = useState("newest");
@@ -207,17 +244,19 @@ function ExperienceTimeline({ onOpen }: { onOpen: (detail: Detail) => void }) {
   const choose = (index: number) => { setSelected(index); setPlaying(false); setMediaIndex(0); };
   const filtered = experiences.filter((experience) => category === "All" || experience.category === category).sort((a, b) => sort === "alphabetical" ? a.title.localeCompare(b.title) : sort === "oldest" ? a.start - b.start : b.start - a.start);
 
-  return <div ref={sectionRef}>
+  const chronological = [...experiences].sort((a, b) => a.start - b.start);
+  return <div ref={sectionRef} className={s.timelineRoot}>
+    <MarginNotes />
     <p className={s.figureCaption}>Fig 0.2 · A few teams, a lot of learning. Select a track to explore.</p>
     <div className={s.timelineViewer}>
-      <button className={s.experienceImage} onClick={() => onOpen(item)} aria-label={`Read about ${item.title}`}>
+      <Link className={s.experienceImage} href={`/work/${item.id}`} aria-label={`Read about ${item.title}`}>
         <Image key={currentMedia.src} src={currentMedia.src} alt={currentMedia.alt} fill sizes="(max-width: 760px) 100vw, 1060px" />
         <span className={s.imageAction}>Open story <Icon /></span>
-      </button>
+      </Link>
       <div className={s.experienceSummary} aria-live={playing ? "off" : "polite"}>
         <div className={s.experienceTitle}><h3>{item.title}</h3><span>{item.dates}</span></div>
         <p>{item.description}</p>
-        <div className={s.experienceMeta}><div className={s.mediaTabs} aria-label="Experience images">{media.map((image, index) => <button key={image.src} aria-pressed={mediaIndex === index || (index === 0 && mediaIndex >= media.length)} onClick={() => setMediaIndex(index)}>{index === 0 ? item.category : `Field notes ${index}`}</button>)}</div><button onClick={() => onOpen(item)}>Open project <Icon /></button></div>
+        <div className={s.experienceMeta}><div className={s.mediaTabs} aria-label="Experience images">{media.map((image, index) => <button key={image.src} aria-pressed={mediaIndex === index || (index === 0 && mediaIndex >= media.length)} onClick={() => setMediaIndex(index)}>{index === 0 ? item.category : `Field notes ${index}`}</button>)}</div><Link className={s.openProject} href={`/work/${item.id}`}>Open project <Icon /></Link></div>
       </div>
       <div className={s.timelineControls}>
         <div className={s.transport}>
@@ -225,7 +264,11 @@ function ExperienceTimeline({ onOpen }: { onOpen: (detail: Detail) => void }) {
           <button onClick={() => choose((selected + experiences.length - 1) % experiences.length)} aria-label="Previous experience"><Icon name="left" /></button>
           <button onClick={() => choose((selected + 1) % experiences.length)} aria-label="Next experience"><Icon name="right" /></button>
         </div>
-        <span>{String(selected + 1).padStart(2, "0")} / 05 <span className={s.controlHint}>· Select a track</span></span>
+        <span><span className={s.counterDates}>{item.dates} · </span>{chronological.indexOf(item) + 1} of {experiences.length}</span>
+      </div>
+      <div className={s.miniTrack} aria-hidden="true" style={{ "--at": `${item.start / 36 * 100}%` } as CSSProperties}>
+        <span className={s.miniLine}><i /></span>
+        <span className={s.miniYears}><span>2024</span><span>2025</span><span>2026</span><span>Now</span></span>
       </div>
       <div className={s.timeline} aria-label="Experience timeline from 2024 to 2026" style={{ "--playhead": `${item.start / 36 * 100}%` } as CSSProperties}>
         <div className={s.timelinePlayhead} aria-hidden="true"><span /></div>
@@ -239,7 +282,7 @@ function ExperienceTimeline({ onOpen }: { onOpen: (detail: Detail) => void }) {
           choose(experiences.indexOf(ordered[next]));
         }} onChange={(event) => { const month = Number(event.target.value); const nearest = experiences.reduce((best, current) => Math.abs(current.start - month) < Math.abs(best.start - month) ? current : best); choose(experiences.indexOf(nearest)); }} /></label>
         {[{ name: "Engineering", entries: [3, 1, 0] }, { name: "Community", entries: [2, 4] }].map((group) => <div className={s.trackGroup} key={group.name}>
-          <div className={s.groupRow}><button className={s.groupToggle} aria-expanded={!!expandedTracks[group.name]} onClick={() => setExpandedTracks({ ...expandedTracks, [group.name]: !expandedTracks[group.name] })}><span>{expandedTracks[group.name] ? "⌄" : "›"}</span>{group.name}</button><div className={s.groupTrack}>
+          <div className={s.groupRow}><button className={s.groupToggle} aria-expanded={!!expandedTracks[group.name]} onClick={() => setExpandedTracks({ ...expandedTracks, [group.name]: !expandedTracks[group.name] })}><span>{expandedTracks[group.name] ? "⌄" : "›"}</span><DisciplineIcon name={group.name === "Engineering" ? "systems" : "community"} />{group.name}</button><div className={s.groupTrack}>
             {group.entries.map((index) => <TimelineKeyframe key={index} index={index} selected={selected} choose={choose} />)}
             {group.entries.includes(selected) && <span className={s.selectedDuration} style={{ left: `${item.start / 36 * 100}%`, width: `${(item.end - item.start) / 36 * 100}%` }} />}
           </div></div>
@@ -268,12 +311,12 @@ function ExperienceTimeline({ onOpen }: { onOpen: (detail: Detail) => void }) {
       if (next && next.id !== previewItem?.id) setPreviewItem(next);
       card.dataset.open = "";
       card.style.transform = `translate(${Math.min(innerWidth - 256, Math.max(20, event.clientX - 118))}px, ${event.clientY - 176}px)`;
-    }} onPointerLeave={() => { if (preview.current) delete preview.current.dataset.open; }}>{filtered.map((experience) => <button key={experience.id} data-preview={experience.id} onClick={() => onOpen(experience)} className={s.experienceRow}>
-      <div><h3>{experience.title}</h3><p>{experience.description}</p></div>
+    }} onPointerLeave={() => { if (preview.current) delete preview.current.dataset.open; }}>{filtered.map((experience) => <Link key={experience.id} data-preview={experience.id} href={`/work/${experience.id}`} className={s.experienceRow}>
+      <div className={s.rowCopy}><h3>{experience.title}</h3><p>{experience.description}</p></div>
       <span className={s.rowDisciplines} title={experience.disciplines.map((name) => disciplineNames[name]).join(", ")}>{experience.disciplines.map((name) => <DisciplineIcon key={name} name={name} />)}</span>
       <span className={`${s.statusPill} ${experience.status === "Wrapped" ? s.statusWrapped : ""}`}>{experience.status}</span>
       <span className={s.rowDates}>{experience.dates}</span><Icon />
-    </button>)}</div>
+    </Link>)}</div>
     <div ref={preview} className={s.rowPreview} aria-hidden="true">{previewItem && <>
       <span className={s.rowPreviewImage}><Image src={previewItem.image} alt="" fill sizes="236px" /></span>
       <span>{previewItem.title} · {previewItem.category}</span>
@@ -281,15 +324,42 @@ function ExperienceTimeline({ onOpen }: { onOpen: (detail: Detail) => void }) {
   </div>;
 }
 
-function ProjectCollection({ onOpen }: { onOpen: (detail: Detail) => void }) {
+// Width-to-height of each cover, so the wall can justify rows the way a contact sheet would.
+const coverRatio: Record<string, number> = { neuro: 1.55, docu: 2.08, catchup: 1.35, echo: 1.05, secure: 1.6, fox: 2.1, park: 1.25, fingers: 1.15 };
+
+function usePerRow() {
+  const [perRow, setPerRow] = useState(4);
+  useEffect(() => {
+    const narrow = matchMedia("(max-width: 640px)"), medium = matchMedia("(max-width: 1099px)");
+    const update = () => setPerRow(narrow.matches ? 2 : medium.matches ? 3 : 4);
+    update();
+    narrow.addEventListener("change", update); medium.addEventListener("change", update);
+    return () => { narrow.removeEventListener("change", update); medium.removeEventListener("change", update); };
+  }, []);
+  return perRow;
+}
+
+/** Fig 0.3's neighbour: full-bleed rows, each justified edge to edge. Three rows show; the rest wait behind a button. */
+function ProjectCollection() {
   const [expanded, setExpanded] = useState(false);
-  const filtered = expanded ? projects : projects.slice(0, 6);
+  const perRow = usePerRow();
+  const rows = Array.from({ length: Math.ceil(projects.length / perRow) }, (_, row) => projects.slice(row * perRow, row * perRow + perRow));
+  const shown = expanded ? rows : rows.slice(0, 3);
+  const hidden = rows.slice(shown.length);
+  const hiddenCount = hidden.reduce((total, row) => total + row.length, 0);
   return <>
-    <div className={s.projectWall} id="project-wall">{filtered.map((project, index) => <button className={s.wallCell} key={project.id} onClick={() => onOpen(project)} aria-label={`Open ${project.title}: ${project.description}`}>
-      <Cover project={project} />
-      <span className={s.wallNumber}>{String(index + 1).padStart(2, "0")}</span><span className={s.wallCaption}>{project.title} <Icon /></span>
-    </button>)}</div>
-    <div className={s.wallFooter}><button aria-expanded={expanded} aria-controls="project-wall" onClick={() => setExpanded(!expanded)}>{expanded ? "Show the short list ↑" : "2 more, in another row ↓"}</button><p>This is the short list. There is a great deal more on <a href="https://github.com/sahasyy" target="_blank" rel="noopener noreferrer">GitHub</a>, built as I go.</p></div>
+    <div className={s.projectWall} id="project-wall">{shown.map((row, rowIndex) =>
+      <div key={rowIndex} className={s.wallRow} style={{ aspectRatio: row.reduce((sum, project) => sum + coverRatio[project.cover], 0) }}>
+        {row.map((project) => {
+          const number = projects.indexOf(project) + 1;
+          return <Link className={s.wallCell} key={project.id} href={`/work/${project.id}`} style={{ flexGrow: coverRatio[project.cover] }} aria-label={`${project.title}: ${project.description}`}>
+            <Cover project={project} />
+            <span className={s.wallNumber}>{String(number).padStart(2, "0")}</span><span className={s.wallCaption}>case study <Icon /></span>
+          </Link>;
+        })}
+      </div>)}
+    </div>
+    <div className={s.wallFooter}>{(hiddenCount > 0 || expanded) && <button aria-expanded={expanded} aria-controls="project-wall" onClick={() => setExpanded(!expanded)}>{expanded ? "Show the short list ↑" : `${hiddenCount} more, in ${hidden.length} ${hidden.length === 1 ? "row" : "rows"} ↓`}</button>}<p>This is the short list. There is a great deal more on <a href="https://github.com/sahasyy" target="_blank" rel="noopener noreferrer">GitHub</a>, built as I go.</p></div>
   </>;
 }
 
@@ -346,7 +416,75 @@ function Listening() {
   </div>;
 }
 
+type Stub = { number: string; from: string; on: string; at: string; visits: number };
+
+function deviceName() {
+  const agent = navigator.userAgent;
+  if (/iPhone/.test(agent)) return "iPhone";
+  if (/iPad/.test(agent) || (/Macintosh/.test(agent) && navigator.maxTouchPoints > 1)) return "iPad";
+  if (/Android/.test(agent)) return "Android";
+  if (/Mac/.test(agent)) return "Mac";
+  if (/Windows/.test(agent)) return "Windows";
+  if (/Linux|CrOS/.test(agent)) return "Linux";
+  return "Elsewhere";
+}
+
+const ordinal = (value: number) => {
+  const suffix = ["th", "st", "nd", "rd"], tail = value % 100;
+  return `${value}${suffix[(tail - 20) % 10] || suffix[tail] || suffix[0]}`;
+};
+
+// Browser storage can be missing or locked (private windows, blocked site data); the stub still renders without it.
+const stored = {
+  get: (key: string, area: "local" | "session" = "local") => { try { return (area === "local" ? localStorage : sessionStorage).getItem(key); } catch { return null; } },
+  set: (key: string, value: string, area: "local" | "session" = "local") => { try { (area === "local" ? localStorage : sessionStorage).setItem(key, value); } catch { /* not persisted */ } },
+};
+
+/** Fills the stub in for whoever is reading: their visit count, their city and device, the time they arrived. Nothing is sent anywhere to be kept. */
+function useVisitorStub() {
+  const [stub, setStub] = useState<Stub | null>(null);
+  const [claimed, setClaimed] = useState<number | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    let visits = Number(stored.get("sahas:visits") ?? 0);
+    if (!stored.get("sahas:counted", "session")) { visits += 1; stored.set("sahas:visits", String(visits)); stored.set("sahas:counted", "1", "session"); }
+    visits = Math.max(1, visits);
+    const now = new Date();
+    const at = `${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }).format(now)} · ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(now).replace("Sept", "Sep")}`;
+    const zoneCity = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop()?.replace(/_/g, " ") ?? "Somewhere";
+    const local = String(visits).padStart(3, "0");
+    const known = stored.get("sahas:stub");
+    const base: Stub = { number: known ? Number(known).toLocaleString("en-US") : local, from: zoneCity, on: deviceName(), at, visits };
+    const first = window.setTimeout(() => setStub(base), 0);
+    void (async () => {
+      type Answer = { number?: number; claimed?: number; city?: string | null; country?: string | null };
+      const json = (input: string, init?: RequestInit): Promise<Answer> => fetch(input, { ...init, signal: controller.signal }).then((response) => response.ok ? response.json() : {}).catch(() => ({}));
+      const [place, count, issued] = await Promise.all([
+        json("/api/whereabouts"),
+        json("/api/stub"),
+        known ? Promise.resolve<Answer>({}) : json("/api/stub", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "issue" }) }),
+      ]);
+      if (controller.signal.aborted) return;
+      if (typeof issued.number === "number") stored.set("sahas:stub", String(issued.number));
+      const number = typeof issued.number === "number" ? issued.number.toLocaleString("en-US") : base.number;
+      setStub({ ...base, number, from: place.city ? `${place.city}${place.country ? `, ${place.country}` : ""}` : base.from });
+      if (typeof count.claimed === "number") setClaimed(count.claimed);
+    })();
+    return () => { window.clearTimeout(first); controller.abort(); };
+  }, []);
+  const claim = async () => {
+    try {
+      const response = await fetch("/api/stub", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "claim" }) });
+      const { claimed: total } = response.ok ? await response.json() : {};
+      if (typeof total === "number") setClaimed(total);
+    } catch { /* the counter is a nicety */ }
+  };
+  return { stub, claimed, claim };
+}
+
 function Keepsake() {
+  const { stub, claimed, claim } = useVisitorStub();
+  const note = !stub || stub.visits <= 1 ? "Thanks for stopping by." : `Back for the ${ordinal(stub.visits)} time. Thanks.`;
   const [downloaded, setDownloaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -382,6 +520,7 @@ function Keepsake() {
     frame.current = requestAnimationFrame(tick);
   }
 
+  const escape = (value: string) => value.replace(/[&<>"]/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[character]!);
   const download = async () => {
     if (saving) return;
     setSaving(true); setError("");
@@ -395,13 +534,14 @@ function Keepsake() {
         reader.onerror = reject;
         reader.readAsDataURL(blob);
       });
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="708" height="876" viewBox="0 0 236 292"><defs><mask id="paper"><rect width="236" height="292" rx="6" fill="white"/><circle cy="150" r="6" fill="black"/><circle cx="236" cy="150" r="6" fill="black"/></mask><filter id="ink"><feColorMatrix type="saturate" values="0"/></filter><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#0a1e3c" stop-opacity=".65"/><stop offset="1" stop-color="#0a1e3c" stop-opacity="0"/></linearGradient></defs><g mask="url(#paper)"><rect width="236" height="292" fill="#f7f9fc"/><image href="${photo}" width="236" height="150" preserveAspectRatio="xMidYMid slice" filter="url(#ink)"/><rect width="236" height="150" fill="url(#shade)"/><g font-family="monospace" font-size="8" fill="white"><text x="14" y="22">ADMIT ONE</text><text x="14" y="37">BOMBAY → DALLAS</text></g><path d="M7 150H229" stroke="#0f2f5c" stroke-opacity=".35" stroke-dasharray="3 3"/><g fill="#0f2f5c"><text x="14" y="181" font-family="sans-serif" font-size="24" font-weight="700">No. SS-001</text><g font-family="monospace" font-size="8"><g fill="#8493a6"><text x="14" y="203">FROM</text><text x="14" y="219">TO</text><text x="14" y="235">NOTE</text></g><text x="57" y="203">Sahas Sharma</text><text x="57" y="219">Whoever finds this</text><text x="57" y="235">Keep being curious.</text><text x="14" y="261">Glad you stopped by. Thanks.</text><text x="14" y="279" font-size="6" fill="#8493a6">ISSUED BY SAHASSHARMA.COM</text></g></g></g></svg>`;
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="708" height="876" viewBox="0 0 236 292"><defs><mask id="paper"><rect width="236" height="292" rx="6" fill="white"/><circle cy="150" r="6" fill="black"/><circle cx="236" cy="150" r="6" fill="black"/></mask><filter id="ink"><feColorMatrix type="saturate" values="0"/></filter><linearGradient id="shade" x2="0" y2="1"><stop stop-color="#0a1e3c" stop-opacity=".65"/><stop offset="1" stop-color="#0a1e3c" stop-opacity="0"/></linearGradient></defs><g mask="url(#paper)"><rect width="236" height="292" fill="#f7f9fc"/><image href="${photo}" width="236" height="150" preserveAspectRatio="xMidYMid slice" filter="url(#ink)"/><rect width="236" height="150" fill="url(#shade)"/><g font-family="monospace" font-size="8" fill="white"><text x="14" y="22">ADMIT ONE</text><text x="14" y="37">BOMBAY → DALLAS</text></g><path d="M7 150H229" stroke="#0f2f5c" stroke-opacity=".35" stroke-dasharray="3 3"/><g fill="#0f2f5c"><text x="14" y="181" font-family="monospace" font-size="8" fill="#8493a6">No.</text><text x="34" y="183" font-family="sans-serif" font-size="24" font-weight="700">${escape(stub?.number ?? "001")}</text><g font-family="monospace" font-size="8"><g fill="#8493a6"><text x="14" y="203">FROM</text><text x="14" y="219">ON</text><text x="14" y="235">AT</text></g><text x="47" y="203">${escape((stub?.from ?? "").toUpperCase())}</text><text x="47" y="219">${escape((stub?.on ?? "").toUpperCase())}</text><text x="47" y="235">${escape((stub?.at ?? "").toUpperCase())}</text><text x="14" y="261" font-family="cursive" font-size="11">${escape(note)}</text><text x="14" y="279" font-size="6" fill="#8493a6">ISSUED BY SAHASSHARMA.COM</text></g></g></g></svg>`;
       const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
       const anchor = document.createElement("a");
       anchor.href = url; anchor.download = "sahas-visitor-stub.svg";
       document.body.appendChild(anchor); anchor.click(); anchor.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
       setDownloaded(true);
+      void claim();
     } catch { setError("Couldn't prepare the stub. Please try again."); }
     finally { setSaving(false); }
   };
@@ -442,20 +582,31 @@ function Keepsake() {
     </svg>
     <div ref={ticket} className={s.ticketPreview}>
       <div className={s.ticketPicture}><Image src="/dallas.jpg" alt="Sahas in Dallas" fill sizes="236px" /><span>ADMIT ONE<br />BOMBAY → DALLAS</span></div>
-      <div className={s.ticketDetails}><strong>No. SS-001</strong><dl><div><dt>From</dt><dd>Sahas Sharma</dd></div><div><dt>To</dt><dd>Whoever finds this</dd></div><div><dt>Note</dt><dd>Keep being curious.</dd></div></dl><p>Glad you stopped by. Thanks.</p><span className={s.ticketIssuer}>Issued by sahassharma.com</span></div>
+      <div className={s.ticketDetails}><strong><small>No.</small>{stub?.number ?? "···"}</strong><dl><div><dt>From</dt><dd>{stub?.from ?? "…"}</dd></div><div><dt>On</dt><dd>{stub?.on ?? "…"}</dd></div><div><dt>At</dt><dd>{stub?.at ?? "…"}</dd></div></dl><p>{note}</p><span className={s.ticketIssuer}>Issued by sahassharma.com</span></div>
       <span className={s.ticketFoil} />
     </div>
-    <p>Thanks for reading this far. Here is a small<br />souvenir; claim it and it is yours to keep.</p>
-    <button onClick={download} disabled={saving}>{saving ? "Preparing..." : downloaded ? "Save again" : "Claim stub"} <Icon name="ticket" /></button><span className={s.downloadStatus} role="status">{error || (downloaded ? "Yours to keep. Come back anytime." : "Personal edition. No sign-up, no tracking.")}</span>
+    <p>Thanks for reading this far. Here is a stub<br />with your number on it; claim it and it is<br />yours to keep.</p>
+    <button onClick={download} disabled={saving}>{saving ? "Preparing..." : downloaded ? "Save again" : "Claim stub"} <Icon name="ticket" /></button><span className={s.downloadStatus} role="status">{error || (claimed !== null ? `${claimed.toLocaleString("en-US")} stubs claimed so far` : downloaded ? "Yours to keep. Come back anytime." : "No sign-up. Nothing about you is kept.")}</span>
   </div>;
 }
 
-export default function Portfolio({ mapMode = false }: { mapMode?: boolean }) {
-  const [active, setActive] = useState("identity");
-  const [detail, setDetail] = useState<Detail | null>(null);
-  const [sound, setSound] = useState(false);
-  const [audioError, setAudioError] = useState("");
-  const audio = useRef<HTMLAudioElement>(null);
+export type Sheet = { id: string; name: string; icon: string };
+
+const homeSheets: Sheet[] = [
+  { id: "identity", name: "Intro", icon: "◇" },
+  { id: "experience", name: "Changelog", icon: "≡" },
+  { id: "projects", name: "Experiments", icon: "▲" },
+  { id: "outside", name: "Off the clock", icon: "○" },
+  { id: "contact", name: "Contact", icon: "▣" },
+];
+
+const email = "sahassharma19@gmail.com";
+const github = "https://github.com/sahasyy";
+const linkedin = "https://www.linkedin.com/in/sahassharma/";
+
+/** Everything around the drawing: frame, rulers, rails, minimap, header. Pages supply their sheets as children. */
+export function SheetShell({ sheets, mapMode = false, home = false, minimapSrc, children }: { sheets: Sheet[]; mapMode?: boolean; home?: boolean; minimapSrc: string; children: ReactNode }) {
+  const [active, setActive] = useState(sheets[0].id);
   const rail = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -484,7 +635,7 @@ export default function Portfolio({ mapMode = false }: { mapMode?: boolean }) {
     }, { rootMargin: "-10% 0px -75% 0px" });
     sheets.forEach(({ id }) => { const section = document.getElementById(id); if (section) observer.observe(section); });
     return () => observer.disconnect();
-  }, [mapMode]);
+  }, [mapMode, sheets]);
 
   useEffect(() => {
     if (mapMode) return;
@@ -506,8 +657,37 @@ export default function Portfolio({ mapMode = false }: { mapMode?: boolean }) {
     window.addEventListener("resize", update);
     update();
     return () => { cancelAnimationFrame(frame); observer.disconnect(); window.removeEventListener("scroll", update); window.removeEventListener("resize", update); };
-  }, [mapMode]);
+  }, [mapMode, sheets]);
 
+  return <MiniatureContext.Provider value={mapMode}><div className={`${s.site} ${mapMode ? s.mapMode : ""}`} data-intro={mapMode ? "ready" : "pending"}>
+    <PencilFilters />
+    {!mapMode && <BlueprintIntro />}
+    <a className={s.skipLink} href="#main">Skip to content</a>
+    <div className={s.outerFrame} aria-hidden="true"><i /><i /><i /><i /></div>
+    {!mapMode && <><Rulers /><Scrollbar /><MeasurementOverlay /></>}
+    {!mapMode && <PageMinimap active={active} sheets={sheets} src={minimapSrc} />}
+    <nav ref={rail} className={s.sheetNav} aria-label="Page sections"><i aria-hidden="true" />{sheets.map((sheet, index) => <a key={sheet.id} href={`#${sheet.id}`} className={active === sheet.id ? s.activeSheet : ""} aria-current={active === sheet.id ? "location" : undefined}><span>{String(index + 1).padStart(2, "0")}</span><span className={s.railTooltip}>{sheet.name}</span></a>)}</nav>
+    <header className={`${s.container} ${s.topbar}`} data-ruler-origin="">
+      <Link href={home ? "#identity" : "/"} data-plot="nav" className={s.brand} aria-label={home ? "Sahas Sharma, back to top" : "Sahas Sharma, home"}><span className={s.brandMark}>s.</span><strong>Sahas</strong></Link>
+      <div className={s.topbarRight}>
+        <DallasClock />
+        <span className={s.topbarDivider} aria-hidden="true" />
+        <a data-plot="nav" className={s.resumeLink} href="/resume.pdf" target="_blank" rel="noopener noreferrer"><Icon name="resume" /><span>Résumé</span></a>
+        <a data-plot="nav" className={s.mailLink} href={`mailto:${email}`}><Icon name="mail" /><span>Email</span></a>
+        <a data-plot="nav" className={s.iconLink} href={github} target="_blank" rel="noopener noreferrer" aria-label="GitHub"><Icon name="github" size={17} /></a>
+        <a data-plot="nav" className={s.iconLink} href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={17} /></a>
+      </div>
+    </header>
+    <div className={`${s.container} ${s.dimension}`} aria-hidden="true"><i className={s.dimensionRule} /><span>Column 1060 · Scale 1:1</span></div>
+    {children}
+  </div></MiniatureContext.Provider>;
+}
+
+/** Sheet 05, shared by every page: say hello, the map, the stub, and the title block. */
+export function ContactSheet({ mapMode = false }: { mapMode?: boolean }) {
+  const [sound, setSound] = useState(false);
+  const [audioError, setAudioError] = useState("");
+  const audio = useRef<HTMLAudioElement>(null);
   async function toggleSound() {
     const player = audio.current;
     if (!player) return;
@@ -515,20 +695,29 @@ export default function Portfolio({ mapMode = false }: { mapMode?: boolean }) {
     try { player.volume = .3; await player.play(); setSound(true); setAudioError(""); }
     catch { setAudioError("Audio could not start. Please try again."); }
   }
+  return <section id="contact" className={s.contactSection} aria-labelledby="contact-heading">
+    <div className={s.container}>
+      <div className={s.sheetLabel}><span aria-hidden="true">◇</span> Sheet 05 · Contact</div>
+      <div className={s.contactGrid}>
+        <div className={s.contactCopy}><h2 id="contact-heading">Say hello.</h2><p>Machine learning, an idea to build, or a really good restaurant recommendation. Always glad to hear from you.</p><a className={s.emailButton} href={`mailto:${email}`}>Send a note</a></div>
+        <PlacesMap />
+      </div>
+      <Keepsake />
+      <footer>
+        <div className={s.footerLinks}><Link href="/">sahassharma.com</Link><GeoLabel place={2} /><div><a href={`mailto:${email}`}><Icon name="mail" /> Email</a><a className={s.iconLink} href={github} target="_blank" rel="noopener noreferrer" aria-label="GitHub"><Icon name="github" size={17} /></a><a className={s.iconLink} href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={17} /></a></div></div>
+        <div className={s.footerMusic}>{!mapMode && <Listening />}<button onClick={toggleSound} aria-pressed={sound}>Sound {sound ? "on" : "off"}<span aria-hidden="true">{sound ? "−" : "+"}</span></button><span role="status">{audioError}</span></div>
+        <audio ref={audio} src="/sahasaudio.mp3" loop preload="none" />
+        <LifeStrip />
+        <RevisionBlock />
+        <div className={s.footerBottom}><span>◇ Rev. 2026.10 · Hello from Dallas</span></div>
+      </footer>
+    </div>
+  </section>;
+}
 
-  return <MiniatureContext.Provider value={mapMode}><div className={`${s.site} ${mapMode ? s.mapMode : ""}`} data-intro={mapMode ? "ready" : "pending"}>
-    <PencilFilters />
-    {!mapMode && <BlueprintIntro />}
-    <a className={s.skipLink} href="#main">Skip to content</a>
-    <div className={s.outerFrame} aria-hidden="true"><i /><i /><i /><i /></div>
-    {!mapMode && <><Rulers /><Scrollbar /><CursorTrail /><MeasurementOverlay /></>}
-    {!mapMode && <PageMinimap active={active} />}
-    <nav ref={rail} className={s.sheetNav} aria-label="Page sections"><i aria-hidden="true" />{sheets.map((sheet, index) => <a key={sheet.id} href={`#${sheet.id}`} className={active === sheet.id ? s.activeSheet : ""} aria-current={active === sheet.id ? "location" : undefined}><span>{String(index + 1).padStart(2, "0")}</span><span className={s.railTooltip}>{sheet.name}</span></a>)}</nav>
-    <header className={`${s.container} ${s.topbar}`} data-ruler-origin="">
-      <a href="#identity" data-plot="nav" className={s.brand} aria-label="Sahas Sharma, back to top"><span className={s.brandMark}>s.</span><strong>Sahas</strong></a>
-      <div className={s.topbarRight}><DallasClock /><a data-plot="nav" href="/resume.pdf" target="_blank" rel="noopener noreferrer">Résumé</a><a data-plot="nav" href="mailto:sahassharma19@gmail.com"><Icon name="mail" /><span>Email</span></a><ExternalLink plot="nav" href="https://github.com/sahasyy" className={s.githubLink}>GitHub</ExternalLink></div>
-    </header>
-    <div className={`${s.container} ${s.dimension}`} aria-hidden="true"><i className={s.dimensionRule} /><span>Column 1060 · Scale 1:1</span></div>
+export default function Portfolio({ mapMode = false }: { mapMode?: boolean }) {
+  const [detail, setDetail] = useState<Detail | null>(null);
+  return <SheetShell sheets={homeSheets} mapMode={mapMode} home minimapSrc="/?map">
     <main id="main">
       <section id="identity" className={s.identity} aria-labelledby="identity-title">
         <div className={s.container} data-plot-column="">
@@ -538,26 +727,26 @@ export default function Portfolio({ mapMode = false }: { mapMode?: boolean }) {
             <h1 id="identity-title" data-plot="title">Sahas<span> Sharma</span></h1>
             <p className={s.subtitle} data-plot="copy">A curious engineer</p>
             <div className={s.bio}>
-              <p data-plot="paragraph">I build things at the intersection of <strong>machine learning, research, and people.</strong> Currently studying computer science at UT Dallas and putting it to work at <a href="#experience">T-Mobile</a> and <a href="#experience">Colossal Biosciences</a>.</p>
-              <p data-plot="paragraph">From leading <a href="#experience">ACM Research</a> to bringing hackers together at <a href="#experience">HackUTD</a>, I care as much about the people behind the work as the thing we end up making.</p>
-              <p data-plot="paragraph">Originally from <GeoLabel place={0} />, raised in <GeoLabel place={1} />, living in <GeoLabel place={2} />. You can reach me by <a href="mailto:sahassharma19@gmail.com">email</a>, or find me on <a href="https://www.linkedin.com/in/sahassharma/" target="_blank" rel="noopener noreferrer">LinkedIn</a>.</p>
+              <p data-plot="paragraph">I build things at the intersection of <strong>machine learning, research, and people.</strong> Currently studying computer science at UT Dallas and putting it to work at <Link href="/work/tmobile">T-Mobile</Link> and <Link href="/work/colossal">Colossal Biosciences</Link>.</p>
+              <p data-plot="paragraph">From leading <Link href="/work/acm">ACM Research</Link> to bringing hackers together at <Link href="/work/hackutd">HackUTD</Link>, I care as much about the people behind the work as the thing we end up making.</p>
+              <p data-plot="paragraph">Originally from <GeoLabel place={0} />, raised in <GeoLabel place={1} />, living in <GeoLabel place={2} />. You can reach me by <a href={`mailto:${email}`}><Icon name="mail" size={14} /> email</a>, or find me on <a href={linkedin} target="_blank" rel="noopener noreferrer"><Icon name="linkedin" size={14} /> LinkedIn</a>.</p>
             </div>
-            <div className={s.introMeta} data-plot="note">Updated September 2026</div>
+            <div className={s.introMeta} data-plot="note">Updated October 2026</div>
           </div>
           <div className={s.mosaicCaption} data-plot="note"><span>Fig 0.1 · Nine pieces. Each cell is something I helped make.</span></div>
         </div>
-        <WorkMosaic onOpen={setDetail} />
+        <WorkMosaic />
       </section>
       <section id="experience" className={s.darkSection} aria-labelledby="experience-heading">
         <div className={s.container}>
           <div id="experience-heading"><SheetHeading number="02" label="Assembly order" kicker="The record" title="Changelog">The work so far, and the learning behind it. Research teams, hackathon weekends, and systems running in production. Behind each entry are the people, the questions, and the small decisions that made the work better.</SheetHeading></div>
-          <ExperienceTimeline onOpen={setDetail} />
+          <ExperienceTimeline />
         </div>
       </section>
       <section id="projects" className={s.lightSection} aria-labelledby="projects-heading">
         <div className={s.container}>
           <div id="projects-heading"><SheetHeading number="03" label="Off-cuts" kicker="Studies, builds, itches" title="Experiments">Things made in and around the work: a research question, a weekend prototype, an idea tried because it would not leave me alone. Each one taught me something.</SheetHeading></div>
-          <ProjectCollection onOpen={setDetail} />
+          <ProjectCollection />
         </div>
       </section>
       <section id="outside" className={s.personalSection} aria-labelledby="outside-heading">
@@ -571,25 +760,8 @@ export default function Portfolio({ mapMode = false }: { mapMode?: boolean }) {
           <PhotoWall onOpen={setDetail} />
         </div>
       </section>
-      <section id="contact" className={s.contactSection} aria-labelledby="contact-heading">
-        <div className={s.container}>
-          <div className={s.sheetLabel}><span aria-hidden="true">◇</span> Sheet 05 · Contact</div>
-          <div className={s.contactGrid}>
-            <div className={s.contactCopy}><h2 id="contact-heading">Say hello.</h2><p>Machine learning, an idea to build, or a really good restaurant recommendation. Always glad to hear from you.</p><a className={s.emailButton} href="mailto:sahassharma19@gmail.com">Send a note</a></div>
-            <PlacesMap />
-          </div>
-          <Keepsake />
-          <footer>
-            <div className={s.footerLinks}><a href="#identity">sahassharma.com</a><span>Dallas, TX</span><div><ExternalLink href="https://github.com/sahasyy">GitHub</ExternalLink><ExternalLink href="https://www.linkedin.com/in/sahassharma/">LinkedIn</ExternalLink><a href="mailto:sahassharma19@gmail.com">Email <Icon name="mail" /></a></div></div>
-            <div className={s.footerMusic}>{!mapMode && <Listening />}<button onClick={toggleSound} aria-pressed={sound}>Sound {sound ? "on" : "off"}<span aria-hidden="true">{sound ? "−" : "+"}</span></button><span role="status">{audioError}</span></div>
-            <audio ref={audio} src="/sahasaudio.mp3" loop preload="none" />
-            <LifeStrip />
-            <RevisionBlock />
-            <div className={s.footerBottom}><span>© 2026 Sahas Sharma</span><span>Thanks for looking.</span><a href="#identity">Back to the beginning ↑</a></div>
-          </footer>
-        </div>
-      </section>
+      <ContactSheet mapMode={mapMode} />
     </main>
     {detail && <DetailDialog key={detail.id} detail={detail} onClose={() => setDetail(null)} />}
-  </div></MiniatureContext.Provider>;
+  </SheetShell>;
 }

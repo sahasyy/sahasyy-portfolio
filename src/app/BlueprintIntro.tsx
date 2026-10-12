@@ -191,7 +191,8 @@ export default function BlueprintIntro() {
       site.dataset.intro = "drawing";
       const progress = overlay.querySelector<HTMLElement>(`.${s.progress}`)!;
       const startTime = performance.now();
-      const revealAt = site.querySelector("#identity")!.getBoundingClientRect().top + 8;
+      // The wipe hands over to the page as it passes the first sheet, whichever page this is.
+      const revealAt = (content.closest("section") ?? content).getBoundingClientRect().top + 8;
       let didReveal = false;
       const tick = (now: number) => {
         if (stopped || cancelled) return;
