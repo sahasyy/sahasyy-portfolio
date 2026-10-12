@@ -4,13 +4,11 @@ import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { experiences, interests, projects, type Detail, type Project } from "./portfolio-data";
 import s from "./portfolio.module.css";
-import b from "./button.module.css";
 import { GeoLabel, PhotoWall, PlacesMap } from "./DraftingDetails";
 import BlueprintIntro from "./BlueprintIntro";
 import MeasurementOverlay from "./MeasurementOverlay";
 import { PencilFilters } from "./SheetChrome";
 import { Icon } from "./Icons";
-import ExperienceTimeline from "./Timeline";
 import Keepsake from "./Stub";
 
 function ExternalLink({ href, children, className, plot }: { href: string; children: ReactNode; className?: string; plot?: string }) {
@@ -257,10 +255,8 @@ function ContactSheet() {
   }
   return <section id="contact" className={s.contactSection} aria-labelledby="contact-heading">
     <div className={s.container}>
-      <div className={s.contactGrid}>
-        <div className={s.contactCopy}><h2 id="contact-heading">Say hello.</h2><p>Machine learning, an idea to build, or a really good restaurant recommendation. Always glad to hear from you.</p><a className={b.btn} href={`mailto:${email}`}>Send a note</a></div>
-        <PlacesMap />
-      </div>
+      <h2 id="contact-heading" className={s.srOnly}>Places and a keepsake</h2>
+      <div className={s.mapCenter}><PlacesMap /></div>
       <Keepsake />
       <footer>
         <div className={s.footerLinks}><a href="#identity">sahassharma.com</a><GeoLabel place={2} /><div><a href={`mailto:${email}`}><Icon name="mail" /> Email</a><a className={s.iconLink} href={github} target="_blank" rel="noopener noreferrer" aria-label="GitHub"><Icon name="github" size={17} /></a><a className={s.iconLink} href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={17} /></a></div></div>
@@ -274,6 +270,8 @@ function ContactSheet() {
 
 export default function Portfolio() {
   const [detail, setDetail] = useState<Detail | null>(null);
+  // With the changelog gone, the names in the bio are where each chapter's story opens.
+  const story = (id: string, label: string) => <button type="button" className={s.storyLink} onClick={() => setDetail(experiences.find((item) => item.id === id)!)}>{label}</button>;
   return <SheetShell>
     <main id="main" className={s.sheetMain}>
       <section id="identity" className={s.identity} aria-labelledby="identity-title">
@@ -283,20 +281,14 @@ export default function Portfolio() {
             <h1 id="identity-title" data-plot="title">Sahas<span> Sharma</span></h1>
             <p className={s.subtitle} data-plot="copy">A curious engineer</p>
             <div className={s.bio}>
-              <p data-plot="paragraph">I build things at the intersection of <strong>machine learning, research, and people.</strong> Currently studying computer science at UT Dallas and putting it to work at <a href="#experience">T-Mobile</a> and <a href="#experience">Colossal Biosciences</a>.</p>
-              <p data-plot="paragraph">From leading <a href="#experience">ACM Research</a> to bringing hackers together at <a href="#experience">HackUTD</a>, I care as much about the people behind the work as the thing we end up making.</p>
+              <p data-plot="paragraph">I build things at the intersection of <strong>machine learning, research, and people.</strong> Currently studying computer science at UT Dallas and putting it to work at {story("tmobile", "T-Mobile")} and {story("colossal", "Colossal Biosciences")}.</p>
+              <p data-plot="paragraph">From leading {story("acm", "ACM Research")} to bringing hackers together at {story("hackutd", "HackUTD")}, I care as much about the people behind the work as the thing we end up making.</p>
               <p data-plot="paragraph">Originally from <GeoLabel place={0} />, raised in <GeoLabel place={1} />, living in <GeoLabel place={2} />. You can reach me by <a href={`mailto:${email}`}><Icon name="mail" size={14} /> email</a>, or find me on <a href={linkedin} target="_blank" rel="noopener noreferrer"><Icon name="linkedin" size={14} /> LinkedIn</a>.</p>
             </div>
             <div className={s.introMeta} data-plot="note">Updated October 2026</div>
           </div>
         </div>
         <WorkMosaic onOpen={setDetail} />
-      </section>
-      <section id="experience" className={s.ledgerSection} aria-labelledby="experience-heading">
-        <div className={s.container}>
-          <div id="experience-heading"><SheetHeading kicker="The record" title="Changelog">The work so far, and the learning behind it. Research teams, hackathon weekends, and systems running in production. Behind each entry are the people, the questions, and the small decisions that made the work better.</SheetHeading></div>
-          <ExperienceTimeline onOpen={setDetail} />
-        </div>
       </section>
       <section id="outside" className={s.personalSection} aria-labelledby="outside-heading">
         <div className={s.container}>
