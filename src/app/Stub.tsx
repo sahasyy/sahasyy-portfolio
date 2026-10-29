@@ -1,12 +1,14 @@
 "use client";
 
 import Image from "next/image";
-import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import button from "./button.module.css";
+import Stamp from "./Stamp";
+import { inkSeal, pressSeal, SEAL, type Seal } from "./seal";
 import s from "./stub.module.css";
 
-type Stub = { number: string; from: string; on: string; at: string; visits: number };
+type Stub = { number: string; from: string; on: string; at: string; visits: number; hour: number };
 type Answer = { number?: number; claimed?: number; city?: string | null; country?: string | null };
 
 function deviceName() {
@@ -46,9 +48,13 @@ function useVisitorStub() {
     visits = Math.max(1, visits);
     const now = new Date();
     const at = `${new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }).format(now)} · ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(now).replace("Sept", "Sep")}`;
-    const zoneCity = Intl.DateTimeFormat().resolvedOptions().timeZone.split("/").pop()?.replace(/_/g, " ") ?? "Somewhere";
+    // Without a real city (the host's location headers), name the visitor's time zone rather than guess a city in it.
+    const zone = new Intl.DateTimeFormat("en-US", { timeZoneName: "longGeneric" }).formatToParts(now).find((part) => part.type === "timeZoneName")?.value ?? "Somewhere";
+    // Without the shared counter the stub still gets a number of its own: a short serial minted on the first visit.
+    let serial = stored.get("sahas:serial");
+    if (!serial) { serial = Math.floor(Math.random() * 36 ** 4).toString(36).toUpperCase().padStart(4, "0"); stored.set("sahas:serial", serial); }
     const known = stored.get("sahas:stub");
-    const base: Stub = { number: known ? Number(known).toLocaleString("en-US") : String(visits).padStart(3, "0"), from: zoneCity, on: deviceName(), at, visits };
+    const base: Stub = { number: known ? Number(known).toLocaleString("en-US") : serial, from: zone, on: deviceName(), at, visits, hour: now.getHours() + now.getMinutes() / 60 };
     // The ticket waits for its city and number so it never prints placeholders; a slow network gets the local edition.
     const fallback = window.setTimeout(() => setStub((current) => current ?? base), 1800);
     void (async () => {
@@ -228,31 +234,11 @@ function facing(beta: number, gamma: number): [number, number] {
   return [gamma, beta];
 }
 
-/* ---- The rosette ---- */
-
-/** A guilloché rosette: eleven sine-modulated rings in alternating phase, so neighbours braid where the 6-fold swell lets them touch. */
-function rosette() {
-  const centre = 310, rings: string[] = [];
-  for (let ring = 0; ring < 11; ring++) {
-    const radius = 116 + ring * 15, lobes = 36, steps = lobes * 16, phase = ring % 2 ? Math.PI : 0;
-    let d = "";
-    for (let i = 0; i < steps; i++) {
-      const t = i / steps * Math.PI * 2;
-      const r = radius + 8.5 * (.7 + .3 * Math.cos(6 * t)) * Math.sin(lobes * t + phase);
-      d += `${i ? "L" : "M"}${(centre + r * Math.sin(t)).toFixed(1)} ${(centre - r * Math.cos(t)).toFixed(1)}`;
-    }
-    rings.push(`<path d="${d}Z"/>`);
-  }
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="620" height="620" viewBox="0 0 620 620" fill="none" stroke="#2E6FFF" stroke-width=".9"><circle cx="310" cy="310" r="96"/>${rings.join("")}<circle cx="310" cy="310" r="296"/><circle cx="310" cy="310" r="300"/></svg>`;
-}
-
 /* ---- The drawing ---- */
 
 type Frame = { w: number; h: number; l: number; t: number };
 
 const DRAWING_QUERY = "(hover: hover) and (pointer: fine) and (min-width: 1100px)";
-// Margin notes, one per 14px row; "#" marks a heading, "" a gap.
-const NOTES = ["#spring", "k 237.6 · c 15 · 13.5 rad/s", "loose on purpose: it leans", "past the mark once, then rests.", "", "#light", "a slower spring of its own,", ".4 s to find you, .8 s home.", "", "#edition", "printed the moment you land", "and numbered just for you."];
 const READOUTS = ["θx", "θy", "aim", "x", "ẋ", "light", "lit", "grip"];
 const AT_REST = ["+0.00°", "+0.00°", pair(0, 0), pair(0, 0), pair(0, 0), pair(0, 0), "0.00", "let go"];
 const RETICLE_AT_REST = `translate(${(ORBIT * Math.sin(REST_ANGLE * Math.PI / 180)).toFixed(2)} ${(-ORBIT * Math.cos(REST_ANGLE * Math.PI / 180)).toFixed(2)})`;
@@ -265,7 +251,7 @@ const RAYS = Array.from({ length: 8 }, (_, i) => {
 const Drawing = memo(function Drawing({ frame: { w, h, l, t } }: { frame: Frame }) {
   const right = l + 2 * HALF_W, bottom = t + 2 * HALF_H, cx = l + HALF_W, cy = t + HALF_H;
   const reach = { l: l - REACH, t: t - REACH, r: right + REACH, b: bottom + REACH };
-  const c = 14, top = reach.t + 12, notesX = reach.l - 264, readX = reach.r + 28;
+  const c = 14, top = reach.t + 12, readX = reach.r + 28;
   const corners = `M${reach.l + c} ${reach.t}H${reach.l}V${reach.t + c}M${reach.r - c} ${reach.t}H${reach.r}V${reach.t + c}M${reach.l + c} ${reach.b}H${reach.l}V${reach.b - c}M${reach.r - c} ${reach.b}H${reach.r}V${reach.b - c}`;
   const dimensions = `M${l} ${t - 28}H${right}M${l} ${t - 33}v10M${right} ${t - 33}v10M${l - 28} ${t}V${bottom}M${l - 33} ${t}h10M${l - 33} ${bottom}h10`;
   return <svg className={s.drawing} width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" focusable="false">
@@ -290,7 +276,6 @@ const Drawing = memo(function Drawing({ frame: { w, h, l, t } }: { frame: Frame 
         <text x={cx} y={t - 34} textAnchor="middle">236</text>
         <text transform={`translate(${l - 34} ${cy}) rotate(-90)`} textAnchor="middle">292</text>
       </g>
-      {notesX >= 0 && NOTES.map((line, index) => line && <text key={index} className={line.startsWith("#") ? s.head : undefined} x={notesX} y={top + index * 14}>{line.replace("#", "")}</text>)}
       {w - readX >= 150 && READOUTS.map((label, index) => <text key={label} x={readX} y={top + index * 14}>
         <tspan className={s.key}>{label}</tspan><tspan className={s.read} x={readX + 44} data-read="">{AT_REST[index]}</tspan>
       </text>)}
@@ -355,7 +340,7 @@ function drawFace(ctx: CanvasRenderingContext2D, stub: Stub, note: string, faces
   ctx.fillStyle = "#fff"; ctx.font = `9px ${faces.mono}`; spacing(ctx, 9 * .16);
   const routeLine = baselineIn(ctx, 10, 10.8, 9);
   ctx.textAlign = "left"; ctx.fillText("ADMIT ONE", 14, routeLine);
-  ctx.textAlign = "right"; ctx.fillText("BOMBAY → DALLAS", w - 14 + 9 * .16, routeLine);
+  ctx.textAlign = "right"; ctx.fillText("NAGPUR → DALLAS", w - 14 + 9 * .16, routeLine);
   ctx.textAlign = "left";
 
   ctx.save();
@@ -373,7 +358,7 @@ function drawFace(ctx: CanvasRenderingContext2D, stub: Stub, note: string, faces
   ctx.fillText(stub.number, 14 + no + 7, numberLine);
 
   ctx.font = `10px ${faces.mono}`; spacing(ctx, .6);
-  const rows = [["FROM", stub.from], ["ON", stub.on], ["AT", stub.at]];
+  const rows = [["FROM", stub.from], ["ON", stub.on], ["AT", stub.at], ["VISIT", ordinal(stub.visits)]];
   const key = Math.max(...rows.map(([label]) => ctx.measureText(label).width)), valueX = 14 + key + 12;
   rows.forEach(([label, value], index) => {
     const line = baselineIn(ctx, 200 + index * 16, 13, 10);
@@ -397,8 +382,8 @@ function drawFace(ctx: CanvasRenderingContext2D, stub: Stub, note: string, faces
   ctx.fillStyle = "rgba(15, 47, 92, .25)"; ctx.fillRect(0, 2 * HALF_H - 1, w, 1);
 }
 
-/** A 1080 × 1080 share card (drawn at 2×): the stub on accent paper with a two-line caption. */
-async function printStub(stub: Stub, note: string, faces: Faces): Promise<Blob> {
+/** A 1080 × 1080 share card (drawn at 2×): the stub, with its claim stamp, on accent paper with a two-line caption. */
+async function printStub(stub: Stub, note: string, faces: Faces, seal: Seal | null): Promise<Blob> {
   const photo = new window.Image();
   // onload rather than decode(): decode() can stall in a background tab, and drawImage decodes on demand anyway.
   const loaded = new Promise((resolve, reject) => { photo.onload = resolve; photo.onerror = reject; });
@@ -425,6 +410,12 @@ async function printStub(stub: Stub, note: string, faces: Faces): Promise<Blob> 
   }
   ctx.clip(outline);
   drawFace(ctx, stub, note, faces, photo);
+  if (seal) {
+    // The same impression as on the page, inked over the face the way the page blends it.
+    ctx.translate(seal.x, seal.y); ctx.rotate(seal.turn);
+    ctx.globalCompositeOperation = "multiply"; ctx.globalAlpha = .92;
+    ctx.drawImage(inkSeal(seal, faces.mono, 2.3 * density * 1.5), -SEAL / 2, -SEAL / 2, SEAL, SEAL);
+  }
   ctx.restore();
 
   const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date()).replace("Sept", "Sep").toLowerCase();
@@ -443,6 +434,40 @@ function save(blob: Blob, name: string) {
 }
 
 const pause = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+
+/** The thud of a rubber stamp: a low knock with a short slap of paper on top, scheduled for the moment of impact. */
+function thud(delay: number) {
+  try {
+    const audio = new AudioContext(), at = audio.currentTime + delay;
+    const knock = audio.createOscillator(), body = audio.createGain();
+    knock.frequency.setValueAtTime(150, at); knock.frequency.exponentialRampToValueAtTime(46, at + .12);
+    body.gain.setValueAtTime(.0001, at); body.gain.exponentialRampToValueAtTime(.16, at + .005); body.gain.exponentialRampToValueAtTime(.0001, at + .17);
+    knock.connect(body).connect(audio.destination); knock.start(at); knock.stop(at + .2);
+    const grain = audio.createBuffer(1, Math.floor(audio.sampleRate * .05), audio.sampleRate), samples = grain.getChannelData(0);
+    for (let i = 0; i < samples.length; i++) samples[i] = (Math.random() * 2 - 1) * (1 - i / samples.length) ** 3;
+    const slap = audio.createBufferSource(), band = audio.createBiquadFilter(), level = audio.createGain();
+    slap.buffer = grain; band.type = "bandpass"; band.frequency.value = 1700; band.Q.value = .7; level.gain.value = .09;
+    slap.connect(band).connect(level).connect(audio.destination); slap.start(at);
+    window.setTimeout(() => void audio.close(), (delay + .5) * 1000);
+  } catch { /* no audio, no thud */ }
+}
+
+/** The claim stamp coming down on the paper: its shadow closes in, the ink lands, and the shadow lifts away. */
+function SealMark({ seal }: { seal: Seal }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const node = canvas.current, ctx = node?.getContext("2d");
+    if (!node || !ctx) return;
+    const density = Math.min(3, window.devicePixelRatio || 1) * 1.5;
+    node.width = node.height = Math.ceil(SEAL * density);
+    ctx.drawImage(inkSeal(seal, readFaces(node).mono, density), 0, 0);
+  }, [seal]);
+  const place = { left: seal.x, top: seal.y, "--turn": `${seal.turn.toFixed(4)}rad` } as CSSProperties;
+  return <>
+    <span className={s.sealShadow} style={place} aria-hidden="true" />
+    <canvas ref={canvas} className={s.seal} style={place} role="img" aria-label={`Stamped claimed, number ${seal.number}, ${seal.date}`} />
+  </>;
+}
 
 /* ---- Marks ---- */
 
@@ -470,6 +495,7 @@ export default function Keepsake() {
   const [inView, setInView] = useState(false);
   const [phase, setPhase] = useState<"idle" | "printing" | "claimed">("idle");
   const [toast, setToast] = useState<Toast | null>(null);
+  const [seal, setSeal] = useState<Seal | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const ticket = useRef<HTMLDivElement>(null);
   const motion = useRef<Motion | null>(null);
@@ -482,9 +508,7 @@ export default function Keepsake() {
     if (!element) return;
     const paper = createMotion(element);
     motion.current = paper;
-    const art = URL.createObjectURL(new Blob([rosette()], { type: "image/svg+xml" }));
-    element.style.setProperty("--rosette", `url("${art}")`);
-    return () => { paper.dispose(); motion.current = null; element.style.removeProperty("--rosette"); URL.revokeObjectURL(art); };
+    return () => { paper.dispose(); motion.current = null; };
   }, []);
 
   useEffect(() => {
@@ -588,9 +612,18 @@ export default function Keepsake() {
     if (phase !== "idle" || !stub || !element) return;
     setPhase("printing");
     const faces = readFaces(element);
+    // A fresh impression every claim, somewhere new on the paper. It lands 240ms in: a thud, and the paper gives a little.
+    const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date()).replace("Sept", "Sep");
+    const pressed = pressSeal(2 * HALF_W, 2 * HALF_H, 150, { number: stub.number, place: stub.from, date });
+    setSeal(pressed);
+    if (!still) {
+      thud(.24);
+      timers.current.push(window.setTimeout(() => motion.current?.aim(limit((pressed.x - HALF_W) / HALF_W * .7, LIMIT), limit((pressed.y - HALF_H) / HALF_H * .7, LIMIT), true, .5), 240));
+      timers.current.push(window.setTimeout(() => motion.current?.release(), 360));
+    }
     try {
-      // A beat of "Printing…" even when the canvas is quick, so the button reads as having done something.
-      const [card] = await Promise.all([printStub(stub, note, faces), pause(450)]);
+      // Let the stamp land before the save dialog can appear, and give "Printing…" a beat even when the canvas is quick.
+      const [card] = await Promise.all([printStub(stub, note, faces, pressed), pause(still ? 450 : 900)]);
       const name = `sahas-stub-${stub.number.replace(/\D/g, "") || "000"}.png`;
       save(card, name);
       setPhase("claimed");
@@ -610,19 +643,21 @@ export default function Keepsake() {
 
   return <>
     <div ref={root} className={s.stub} data-entrance={entrance} data-ready={stub ? "" : undefined}>
+      {stub && <Stamp hour={stub.hour} />}
       {drawn && frame && <Drawing frame={frame} />}
       <div ref={ticket} className={s.ticket}>
         {stub && <div className={s.paper} role="group" aria-label="Your visitor stub">
           <div className={s.art}>
             <div className={s.photo}><Image src="/dallas.jpg" alt="Sahas under a neon sign in Dallas" fill sizes="264px" /></div>
-            <p className={s.route}><span>Admit one</span><span>Bombay <span aria-hidden="true">→</span><span className={s.hidden}>to</span> Dallas</span></p>
+            <p className={s.route}><span>Admit one</span><span>Nagpur <span aria-hidden="true">→</span><span className={s.hidden}>to</span> Dallas</span></p>
           </div>
           <div className={s.body}>
             <p className={s.number}><small>No.</small>{stub.number}</p>
-            <dl className={s.rows}><dt>From</dt><dd>{stub.from}</dd><dt>On</dt><dd>{stub.on}</dd><dt>At</dt><dd>{stub.at}</dd></dl>
+            <dl className={s.rows}><dt>From</dt><dd>{stub.from}</dd><dt>On</dt><dd>{stub.on}</dd><dt>At</dt><dd>{stub.at}</dd><dt>Visit</dt><dd>{ordinal(stub.visits)}</dd></dl>
             <p className={s.note}>{note}</p>
             <span className={s.issuer}>Issued by sahassharma.com</span>
           </div>
+          {seal && <SealMark key={seal.seed} seal={seal} />}
           <span className={s.sheen} /><span className={s.foil} /><span className={s.rim} /><span className={s.face} />
           {veil && <button type="button" className={s.veil} onClick={askForTilt}>Tap to let the stub tilt with your phone</button>}
         </div>}

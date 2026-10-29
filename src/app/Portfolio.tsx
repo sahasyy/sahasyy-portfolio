@@ -10,14 +10,15 @@ import MeasurementOverlay from "./MeasurementOverlay";
 import { PencilFilters } from "./SheetChrome";
 import { Icon } from "./Icons";
 import Keepsake from "./Stub";
+import FortuneCookie from "./FortuneCookie";
 
 function ExternalLink({ href, children, className, plot }: { href: string; children: ReactNode; className?: string; plot?: string }) {
   return <a className={className} data-plot={plot} href={href} target="_blank" rel="noopener noreferrer">{children}<Icon /></a>;
 }
 
-function SheetHeading({ title, kicker, children }: { title: string; kicker: string; children?: ReactNode }) {
+function SheetHeading({ title, kicker, children }: { title: string; kicker?: string; children?: ReactNode }) {
   return <header className={s.sheetHeading}>
-    <div className={s.ruleLabel} data-reveal=""><span>{kicker}</span></div>
+    {kicker && <div className={s.ruleLabel} data-reveal=""><span>{kicker}</span></div>}
     <h2 data-reveal="" style={{ "--reveal-delay": "60ms" } as CSSProperties}>{title}</h2>
     {children && <p data-reveal="" style={{ "--reveal-delay": "120ms" } as CSSProperties}>{children}</p>}
   </header>;
@@ -26,15 +27,15 @@ function SheetHeading({ title, kicker, children }: { title: string; kicker: stri
 function DallasClock() {
   const [time, setTime] = useState<string | null>(null);
   useEffect(() => {
-    const update = () => setTime(new Intl.DateTimeFormat("en-GB", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date()));
+    // "14:05 CDT": the zone name follows daylight saving on its own.
+    const update = () => setTime(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short" }).format(new Date()));
     const first = window.setTimeout(update, 0);
     const interval = window.setInterval(update, 20_000);
     return () => { window.clearTimeout(first); window.clearInterval(interval); };
   }, []);
   // The time is invisible until the client has it, so the header never flashes a placeholder.
   return <span className={s.clock} data-plot="note">
-    <svg className={s.clockIcon} width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="6.5" cy="3.4" r="2.3" /><path d="M6.5 5.7v6.3M4.4 12h4.2M5.6 6.6 5.2 12M7.4 6.6l.4 5.4" /></svg>
-    <span className={s.clockText}><span className={s.clockCity}><GeoLabel place={2} placement="below" />, </span><span className={s.clockTime} data-ready={time ? "" : undefined}>{time ?? "00:00"}</span></span>
+    <span className={s.clockTime} data-ready={time ? "" : undefined}>{time ?? "00:00 CDT"}</span>
   </span>;
 }
 
@@ -96,7 +97,7 @@ function WorkMosaic({ onOpen }: { onOpen: (detail: Detail) => void }) {
     node.querySelectorAll("[data-tile]").forEach((tile) => load.observe(tile));
     return () => { play.disconnect(); load.disconnect(); timers.forEach(window.clearTimeout); };
   }, []);
-  return <div ref={ref} className={s.mosaic} data-bleed="" aria-label="A selection of my work">
+  return <div ref={ref} className={`${s.container} ${s.mosaic}`} aria-label="A selection of my work">
     {[projects[2], projects[0], projects[3], projects[1], experiences[3], projects[4], projects[5], projects[6], experiences[4]].map((item, index) =>
       <button key={item.id} type="button" onClick={() => onOpen(item)} data-plot="media" data-tile={index} className={s.mosaicTile} aria-label={`${item.title}: ${item.description}`}>
         {"cover" in item ? <Cover project={item} /> : <div className={s.photoCover}><Image src={item.image} alt="" fill sizes="(max-width: 620px) 100vw, (max-width: 900px) 50vw, 34vw" /></div>}
@@ -227,7 +228,7 @@ function SheetShell({ children }: { children: ReactNode }) {
     </div>
     <MeasurementOverlay />
     <header className={`${s.container} ${s.topbar}`}>
-      <a href="#identity" data-plot="nav" className={s.brand} aria-label="Sahas Sharma, back to top"><span className={s.brandMark} aria-hidden="true" /><strong>Sahas</strong></a>
+      <a href="#identity" data-plot="nav" className={s.brand} aria-label="Sahas Sharma, back to top"><strong className={s.brandName}>Sahas</strong></a>
       <div className={s.topbarRight}>
         <DallasClock />
         <a data-plot="nav" className={s.resumeLink} href="/resume.pdf" target="_blank" rel="noopener noreferrer"><Icon name="resume" size={15} /><span>Résumé</span></a>
@@ -236,7 +237,7 @@ function SheetShell({ children }: { children: ReactNode }) {
         <a data-plot="nav" className={`${s.iconLink} ${s.linkedinLink}`} href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={15} /></a>
       </div>
     </header>
-    <div className={`${s.container} ${s.dimension}`} data-sheet="" aria-hidden="true"><b className={s.dimensionBleed} /><i className={s.dimensionRule} /><span>Column 1060 · Scale 1:1</span><em className={`${s.crosshair} ${s.crosshairLeft}`} /><em className={`${s.crosshair} ${s.crosshairRight}`} /></div>
+    <div className={`${s.container} ${s.dimension}`} data-sheet="" aria-hidden="true"><b className={s.dimensionBleed} /><i className={s.dimensionRule} /><em className={`${s.crosshair} ${s.crosshairLeft}`} /><em className={`${s.crosshair} ${s.crosshairRight}`} /></div>
     {children}
   </div>;
 }
@@ -259,10 +260,9 @@ function ContactSheet() {
       <div className={s.mapCenter}><PlacesMap /></div>
       <Keepsake />
       <footer>
-        <div className={s.footerLinks}><a href="#identity">sahassharma.com</a><GeoLabel place={2} /><div><a href={`mailto:${email}`}><Icon name="mail" /> Email</a><a className={s.iconLink} href={github} target="_blank" rel="noopener noreferrer" aria-label="GitHub"><Icon name="github" size={17} /></a><a className={s.iconLink} href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={17} /></a></div></div>
+        <div className={s.footerLinks}><a href="#identity">sahassharma.com</a><GeoLabel place="DFW" /><div><a href={`mailto:${email}`}><Icon name="mail" /> Email</a><a className={s.iconLink} href={github} target="_blank" rel="noopener noreferrer" aria-label="GitHub"><Icon name="github" size={17} /></a><a className={s.iconLink} href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={17} /></a></div></div>
         <div className={s.footerMusic}><Listening /><button onClick={toggleSound} aria-pressed={sound}>Sound {sound ? "on" : "off"}<span aria-hidden="true">{sound ? "−" : "+"}</span></button><span role="status">{audioError}</span></div>
         <audio ref={audio} src="/sahasaudio.mp3" loop preload="none" />
-        <div className={s.footerBottom}><span>◇ Hello from Dallas</span></div>
       </footer>
     </div>
   </section>;
@@ -283,21 +283,22 @@ export default function Portfolio() {
             <div className={s.bio}>
               <p data-plot="paragraph">I build things at the intersection of <strong>machine learning, research, and people.</strong> Currently studying computer science at UT Dallas and putting it to work at {story("tmobile", "T-Mobile")} and {story("colossal", "Colossal Biosciences")}.</p>
               <p data-plot="paragraph">From leading {story("acm", "ACM Research")} to bringing hackers together at {story("hackutd", "HackUTD")}, I care as much about the people behind the work as the thing we end up making.</p>
-              <p data-plot="paragraph">Originally from <GeoLabel place={0} />, raised in <GeoLabel place={1} />, living in <GeoLabel place={2} />. You can reach me by <a href={`mailto:${email}`}><Icon name="mail" size={14} /> email</a>, or find me on <a href={linkedin} target="_blank" rel="noopener noreferrer"><Icon name="linkedin" size={14} /> LinkedIn</a>.</p>
+              <p data-plot="paragraph">Born in <GeoLabel place="NAG" />, raised between <GeoLabel place="BOM" /> and the States, now living in <GeoLabel place="DFW" />. You can reach me by <a href={`mailto:${email}`}><Icon name="mail" size={14} /> email</a>, or find me on <a href={linkedin} target="_blank" rel="noopener noreferrer"><Icon name="linkedin" size={14} /> LinkedIn</a>.</p>
             </div>
             <div className={s.introMeta} data-plot="note">Updated October 2026</div>
           </div>
+          <div className={s.cookieSpot}><FortuneCookie /></div>
         </div>
         <WorkMosaic onOpen={setDetail} />
       </section>
       <section id="outside" className={s.personalSection} aria-labelledby="outside-heading">
         <div className={s.container}>
           <div className={s.personalText}>
-          <div id="outside-heading"><SheetHeading kicker="Still here?" title="Things I love doing" /></div>
+          <div id="outside-heading"><SheetHeading title="Things I love doing" /></div>
           <ul className={s.personalList}>
             {interests.map((interest, index) => <li key={interest.id}><span aria-hidden="true">{["✎", "♧", "▷", "¶"][index]}</span><button onClick={() => setDetail(interest)}>{["Drawing. I can lose an hour to a page and never notice it going.", "Cooking. Food is how I remember places, and how I share them.", "Films. A good story, a little sincerity, and a lot of nostalgia.", "Poetry. A few words for the things I can't quite say out loud."][index]}</button></li>)}
             <li><span aria-hidden="true">⌁</span><span>Idris and Ling. Two service dogs, and the best company.</span></li>
-            <li><span aria-hidden="true">↗</span><span><GeoLabel place={0} />, then <GeoLabel place={1} />, now <GeoLabel place={2} />. Collecting stories along the way.</span></li>
+            <li><span aria-hidden="true">↗</span><span><GeoLabel place="NAG" /> to <GeoLabel place="DFW" />, by way of <GeoLabel place="BOM" />, <GeoLabel place="JYC" />, <GeoLabel place="RDU" />, <GeoLabel place="GAI" /> and <GeoLabel place="CHI" />. Collecting stories along the way.</span></li>
           </ul>
           </div>
           <PhotoWall />

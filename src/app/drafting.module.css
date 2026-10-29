@@ -2,10 +2,11 @@
 .geo { position: relative; text-decoration: underline dotted #8b909a; text-underline-offset: 3px; letter-spacing: .01em; cursor: help; white-space: nowrap; }
 .geo:focus-visible { outline-offset: 3px; border-radius: 2px; }
 .geo::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 3px); z-index: 5; width: 1px; height: 6px; background: #0a0c10; opacity: 0; translate: -50% 3px; pointer-events: none; filter: url(#pencil); transition: opacity .14s, translate .14s; }
-.geoCard { position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 5; display: grid; gap: 5px; width: 176px; padding: 6px; border-radius: 5px; background: #0a0c10; color: #fff; text-align: center; font: 10.5px/1.2 var(--font-mono), monospace; letter-spacing: .04em; font-variant-numeric: tabular-nums; opacity: 0; translate: -50% 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
+.geoCard { position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 5; display: grid; gap: 5px; width: 176px; padding: 6px; border-radius: 5px; background: #0a0c10; color: #fff; text-align: center; font: 10.5px/1.2 var(--font-mono), monospace; letter-spacing: .04em; font-variant-numeric: tabular-nums; opacity: 0; translate: calc(-50% + var(--nudge, 0px)) 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
 .geo[data-placement="below"]::before { bottom: auto; top: calc(100% + 3px); translate: -50% -3px; }
-.geo[data-placement="below"] .geoCard { bottom: auto; top: calc(100% + 9px); translate: -50% -3px; }
-.geo:is(:hover, :focus-visible)::before, .geo:is(:hover, :focus-visible) .geoCard { opacity: 1; translate: -50% 0; }
+.geo[data-placement="below"] .geoCard { bottom: auto; top: calc(100% + 9px); translate: calc(-50% + var(--nudge, 0px)) -3px; }
+.geo:is(:hover, :focus-visible)::before { opacity: 1; translate: -50% 0; }
+.geo:is(:hover, :focus-visible) .geoCard { opacity: 1; translate: calc(-50% + var(--nudge, 0px)) 0; }
 .geoPicture { position: relative; display: block; width: 164px; height: 102px; border-radius: 2px; overflow: hidden; background: #1a1d24; }
 .geoPicture img { object-fit: cover; }
 .geoPicture canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; background: #14171d; opacity: 0; }
@@ -16,7 +17,7 @@
 .geoCoordinates { padding: 1px 0; }
 
 /* Polaroid board: full-bleed, above the text block */
-.photoWall { position: relative; z-index: 2; width: 100vw; margin-left: calc(50% - 50vw); pointer-events: none; }
+.photoWall { position: relative; z-index: 2; width: 100%; pointer-events: none; }
 .prints { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .print { --l: 0; --mx: 50%; --my: 50%; --shade: 180deg; --shaded: 0; position: absolute; left: 0; top: 0; pointer-events: auto; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transform-style: preserve-3d; transform-origin: 50% 50%; translate: 0 0; transition: translate .26s cubic-bezier(.3,.7,.2,1); }
 .print[data-held] { cursor: grabbing; transition: none; }
@@ -53,8 +54,7 @@
 .pills button { padding: 3px 8px; border: 0; border-radius: 999px; background: transparent; color: rgba(10,12,16,.55); font: 9px/1.2 var(--font-mono), monospace; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; transition: background-color .14s, color .14s; }
 .pills button:hover { color: var(--map-ink); }
 .pills button[aria-pressed="true"] { background: var(--map-ink); color: #fff; }
-.mapNote { display: flex; align-items: center; gap: 7px; margin: 12px 0 24px; font: 9.5px/1.4 var(--font-mono), monospace; letter-spacing: .1em; text-transform: uppercase; color: rgba(10,12,16,.6); }
-.mapNote::before { content: ""; flex: none; width: 5px; height: 5px; border: 1px solid currentColor; rotate: 45deg; }
+
 .mapPlate { position: relative; margin-bottom: 3.4375%; }
 .mapPlate > svg { display: block; width: 100%; height: auto; overflow: visible; }
 .graticule line { stroke: rgba(10,12,16,.07); stroke-width: .12; }
@@ -64,14 +64,12 @@
 .hourRule { position: absolute; left: 0; right: 0; top: calc(100% + 8px); height: 9px; font: 8.9px/1 var(--font-mono), monospace; letter-spacing: .06em; color: rgba(10,12,16,.45); font-variant-numeric: tabular-nums; }
 .hourRule > span { position: absolute; top: 0; translate: -50% 0; white-space: nowrap; }
 .hourRule > span:first-child { translate: none; }
-.scaleBar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: flex-end; gap: 6px; font: 8px/1 var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase; color: rgba(10,12,16,.45); pointer-events: none; }
-.scaleBar svg { flex: none; overflow: visible; }
-.scaleBar line { stroke: rgba(10,12,16,.45); stroke-width: .6; }
+
 .marker { position: absolute; z-index: 1; width: 13.5px; height: 13.5px; padding: 0; border: 0; background: none; translate: -50% -50%; cursor: pointer; }
 .marker:focus-visible { outline-offset: 2px; border-radius: 2px; }
 .markerBody { position: absolute; inset: 0; display: grid; place-items: center; }
 .markerBody > i { grid-area: 1 / 1; display: block; }
-.markerDot { width: 4.5px; height: 4.5px; background: var(--map-ink); transition: scale .16s; }
+.markerDot { width: 4.5px; height: 4.5px; background: var(--map-ink); transition: scale .16s, background-color .4s; }
 .marker[data-now] .markerDot { width: 4.2px; height: 4.2px; background: #18b060; }
 .ring, .pulse { width: 12.7px; height: 12.7px; }
 .ring { border: 1.5px solid #18b060; }
@@ -111,3 +109,69 @@
   .halo, .sheen, .gloss { display: none; }
   .placesMap { break-inside: avoid; }
 }
+
+/* The journey: every move as a dotted arc. The leg being flown brightens, and a solid trace follows the plane along it. */
+.mapHeader { margin-bottom: 20px; }
+.routes { transition: opacity .5s ease .45s; }
+.placesMap:not([data-seen]) .routes, .routes[data-hidden] { opacity: 0; transition-delay: 0s; }
+.route { fill: none; stroke: #2e6fff; stroke-width: .42; stroke-linecap: round; stroke-dasharray: .01 1.16; opacity: .36; transition: opacity .6s ease; }
+.route[data-active] { opacity: .95; }
+.trace { fill: none; stroke: #2e6fff; stroke-linecap: round; stroke-dasharray: 0 2; opacity: .5; }
+.plane { fill: #2e6fff; }
+.stops rect { fill: var(--map-ink); }
+
+/* Detail views: a chain-line callout on the map, a leader, and the enlargement on its own paper with a drawn rim. */
+.callout, .calloutLeader, .lensRim { fill: none; stroke: rgba(10,12,16,.5); stroke-width: .12; }
+.callout { stroke-dasharray: 1.4 .45 .2 .45; }
+.lensRim { stroke-width: .14; stroke-dasharray: 1; stroke-dashoffset: 1; }
+.lensPaper { fill: #fff; }
+.lensGrid { stroke: rgba(10,12,16,.08); }
+.detail :is(.callout, .calloutLeader, .lensPaper) { transition: opacity .6s ease; }
+.placesMap:not([data-seen]) .detail :is(.callout, .calloutLeader) { opacity: 0; }
+.placesMap[data-seen] .details:not([data-hidden]) .lensRim { stroke-dashoffset: 0; transition: stroke-dashoffset 1.4s cubic-bezier(.3,.6,.3,1) .2s; }
+.detailLabels > span { position: absolute; font: 8.9px/1 var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; color: rgba(10,12,16,.45); translate: -50% -50%; pointer-events: none; transition: opacity .6s ease .6s; }
+.detailLabels > .detailCaption { translate: -50% 0; }
+.placesMap:not([data-seen]) .detailLabels > span { opacity: 0; transition-delay: 0s; }
+@media (max-width: 620px) { .detailLabels { display: none; } }
+.detailLabels[data-hidden] > span { opacity: 0; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .placesMap .lensRim { stroke-dashoffset: 0; transition: none; } }
+
+/* Where the plane is headed lights up, on the map and in the register; pointing at a row raises its marker's label. */
+.marker[data-here]:not([data-now]) .markerDot { background: #2e6fff; }
+.marker[data-pointing] .markerDot { scale: 1.8; }
+.marker[data-pointing] .markerTip { opacity: 1; translate: -50% calc(-100% - 10px); }
+.register button .code { transition: color .4s, opacity .4s; }
+.register button[data-here] .code { color: #2e6fff; opacity: 1; }
+
+/* Views: the plain map, the journey (routes, stops, detail views) and the visitors, each fading in on its own. */
+.stops, .details, .visits { transition: opacity .45s ease; }
+.stops[data-hidden], .details[data-hidden] { opacity: 0; pointer-events: none; }
+.placesMap[data-view="visitors"] .land rect { fill: rgba(10,12,16,.17); }
+.placesMap[data-view="visitors"] .land rect[data-night] { fill: rgba(46,111,255,.14); }
+.visits rect { fill: #2e6fff; opacity: var(--heat); transform-box: fill-box; transform-origin: center; transition: scale .45s cubic-bezier(.3,.7,.2,1) var(--in), opacity .45s ease var(--in); }
+.visits[data-hidden] rect { scale: 0; opacity: 0; transition-delay: 0s; }
+
+/* Under the map: its box eases between the lists' heights instead of jumping. */
+.mapPanel { margin-top: 20px; overflow: hidden; transition: height .45s cubic-bezier(.3,.7,.2,1); }
+.mapPanel .register { margin-top: 0; }
+.visitors { display: grid; gap: 14px; transition: opacity .3s ease; }
+.visitors[data-loading] { opacity: .55; }
+.visitorsHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.lastVisitor { display: flex; align-items: center; gap: 8px; margin: 0; font: 10.5px/1.5 var(--font-mono), monospace; letter-spacing: .04em; text-transform: uppercase; color: rgba(10,12,16,.6); }
+.lastVisitor::before { content: ""; flex-shrink: 0; width: 6px; height: 6px; border: 1px solid currentColor; rotate: 45deg; }
+.visitorsTotal { margin: 0; font: 10.5px/1.5 var(--font-mono), monospace; letter-spacing: .04em; color: rgba(10,12,16,.45); }
+.rankings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 40px; }
+.rankingTitle { margin: 0 0 6px; font: 9px/1.2 var(--font-mono), monospace; letter-spacing: .1em; text-transform: uppercase; color: rgba(10,12,16,.4); }
+.ranking ol { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.ranking li { display: flex; align-items: baseline; gap: 8px; font: 10.5px/1.5 var(--font-mono), monospace; letter-spacing: .04em; color: rgba(10,12,16,.7); animation: rowIn .32s cubic-bezier(.3,.7,.2,1) var(--row) backwards; }
+.ranking .name { overflow: hidden; text-overflow: ellipsis; }
+.bar { position: relative; flex-shrink: 0; align-self: center; width: 44px; height: 2px; background: rgba(10,12,16,.08); }
+.bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 100%); background: #2e6fff; transform-origin: left; animation: barIn .6s cubic-bezier(.3,.7,.2,1) calc(var(--row) + 120ms) backwards; }
+.count { min-width: 3ch; text-align: right; color: var(--map-ink); }
+@keyframes barIn { from { scale: 0 1; } }
+@media (max-width: 620px) {
+  .rankings { grid-template-columns: 1fr; gap: 18px; }
+  .ranking li:nth-child(n + 6) { display: none; }
+  .visitorsHead { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .mapPanel { transition: none; } .ranking li, .bar::after { animation: none; } }

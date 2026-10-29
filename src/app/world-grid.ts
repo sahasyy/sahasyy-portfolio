@@ -71,11 +71,23 @@ const LAND = [
   "00000000030000000000000000000000",
 ];
 
+/** Grid units back to latitude/longitude. */
+export const unproject = (x: number, y: number) => ({ lat: (Math.atan(Math.exp((Y_TOP - y * UNIT) / 1.25)) - Math.PI / 4) / 0.4 * 180 / Math.PI, lon: x / GRID.cols * 360 - 180 });
+
 /** Every land cell with its centre in grid units and degrees. */
 export const landCells = LAND.flatMap((hex, row) => {
-  const lat = (Math.atan(Math.exp((Y_TOP - (row + 0.5) * UNIT) / 1.25)) - Math.PI / 4) / 0.4 * 180 / Math.PI;
+  const lat = unproject(0, row + 0.5).lat;
   return Array.from(hex).flatMap((digit, nibble) => [3, 2, 1, 0].flatMap((bit, k) => {
     const col = nibble * 4 + k;
     return parseInt(digit, 16) >> bit & 1 ? [{ col, row, lat, lon: -180 + (col + 0.5) * (360 / GRID.cols) }] : [];
   }));
 });
+
+const LAND_SET = new Set(landCells.map((cell) => cell.row * GRID.cols + cell.col));
+const isLand = (col: number, row: number) => LAND_SET.has(row * GRID.cols + col) ? 1 : 0;
+
+/** How much land is at a point in grid units, blended between cell centres: 0 open sea, 1 inland. */
+export function landAt(x: number, y: number) {
+  const fx = x - 0.5, fy = y - 0.5, col = Math.floor(fx), row = Math.floor(fy), tx = fx - col, ty = fy - row;
+  return isLand(col, row) * (1 - tx) * (1 - ty) + isLand(col + 1, row) * tx * (1 - ty) + isLand(col, row + 1) * (1 - tx) * ty + isLand(col + 1, row + 1) * tx * ty;
+}

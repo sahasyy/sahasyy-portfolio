@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import DevFeedback from "./DevFeedback";
 
 const description = "Sahas Sharma builds at the intersection of machine learning, research, and people. Computer science at UT Dallas; machine learning at T-Mobile and Colossal Biosciences.";
 
@@ -20,7 +21,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        {children}
+        <DevFeedback />
+      </body>
     </html>
   );
 }

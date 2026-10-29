@@ -1,5 +1,5 @@
 /*
- * The visitor stub: a ticket on its own ruled strip of the sheet, a guilloché rosette under it,
+ * The visitor stub: a ticket on its own ruled strip of the sheet, a layered guilloché seal under it (Stamp.tsx),
  * and (with a mouse on a wide screen) a drafting study of its spring drawn behind.
  * Motion arrives as custom properties written once a frame by Stub.tsx; the defaults below are the paper at rest.
  */
@@ -31,21 +31,6 @@
   transform: translateY(calc(var(--gy) * -3px));
 }
 
-/* The rosette, lit by a spotlight that leans the way the paper does. */
-.stub[data-ready]::after {
-  content: ""; position: absolute; z-index: -2; pointer-events: none;
-  left: calc(50% - 310px); top: calc(var(--lead) + 146px - 310px); width: 620px; height: 620px;
-  background: var(--rosette) center / 100% 100% no-repeat;
-  opacity: calc(.12 + .25 * var(--tilt));
-  transform: translate(calc(var(--gx) * -26px), calc(var(--gy) * -26px)) rotate(calc(var(--gx) * 9deg)) scale(calc(1 + .04 * var(--tilt)));
-  -webkit-mask: radial-gradient(circle 190px at calc(50% + var(--gx) * 140px) calc(50% + var(--gy) * 140px), #000 30%, transparent);
-  mask: radial-gradient(circle 190px at calc(50% + var(--gx) * 140px) calc(50% + var(--gy) * 140px), #000 30%, transparent);
-  animation: arrive .9s ease both;
-  will-change: transform;
-}
-@media (hover: none) and (pointer: coarse) {
-  .stub[data-ready]::after { opacity: calc(.28 + .5 * var(--tilt)); }
-}
 @keyframes arrive { from { opacity: 0; } }
 
 /* ---- The drawing ---- */
@@ -191,12 +176,37 @@
 
 @media print {
   .stub { padding-block: 32px; opacity: 1; transform: none; }
-  .drawing, .claim, .count, .sheen, .foil, .rim, .veil, .stub[data-ready]::after { display: none; }
+  .drawing, .claim, .count, .sheen, .foil, .rim, .veil{ display: none; }
   .ticket { transform: rotate(-2deg); filter: none; break-inside: avoid; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .stub[data-entrance] { opacity: 1; transform: none; }
-  .paper, .stub[data-ready]::after { animation: none; }
+  .paper { animation: none; }
   .toast, .toast[data-shown] { transform: translate(-50%, 0); }
+}
+
+/* The claim stamp. Its shadow closes in as it comes down, the ink lands at 40% (240ms), and the shadow lifts away.
+   The ink multiplies into the paper, so the print and the photo show through it like real ink. */
+.seal, .sealShadow {
+  position: absolute; width: 92px; height: 92px; margin: -46px 0 0 -46px; pointer-events: none;
+  rotate: var(--turn);
+}
+.seal { mix-blend-mode: multiply; opacity: .92; animation: inkLands .6s linear both; }
+.sealShadow { border-radius: 50%; background: radial-gradient(circle, rgba(10, 12, 16, .3) 30%, rgba(10, 12, 16, .12) 58%, transparent 72%); opacity: 0; animation: stampShadow .6s cubic-bezier(.4, 0, .2, 1) both; }
+@keyframes inkLands {
+  0%, 39.9% { opacity: 0; scale: 1.04; }
+  40% { opacity: 1; scale: 1.015; filter: blur(.4px); }
+  60% { opacity: .92; scale: 1; filter: none; }
+  100% { opacity: .92; scale: 1; }
+}
+@keyframes stampShadow {
+  0% { opacity: 0; scale: 1.7; }
+  38% { opacity: .9; scale: 1.02; }
+  44% { opacity: .5; scale: 1; }
+  100% { opacity: 0; scale: 1.5; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seal { animation: none; }
+  .sealShadow { display: none; }
 }

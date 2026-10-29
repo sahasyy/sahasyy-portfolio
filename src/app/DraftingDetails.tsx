@@ -1,15 +1,26 @@
 "use client";
 
 import Image from "next/image";
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { GRID, landCells, project } from "./world-grid";
+import { Fragment, memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { GRID, landAt, landCells, project, unproject } from "./world-grid";
 import s from "./drafting.module.css";
 
-const places = [
-  { title: "Bombay", code: "BOM", lat: 19.076, lon: 72.878, note: "Where it began", image: "/mumbai.jpg", coordinates: "19°04′34″ N 72°52′40″ E" },
-  { title: "Jersey City", code: "JYC", lat: 40.728, lon: -74.078, note: "Where I grew up", image: "/jersey.jpg", coordinates: "40°43′41″ N 74°04′41″ W" },
+export type Code = "NAG" | "BOM" | "JYC" | "RDU" | "GAI" | "CHI" | "DFW";
+type Place = { title: string; code: Code; lat: number; lon: number; note: string; image?: string; coordinates: string };
+
+/** Every place I've lived, in the order I first got there. Places without a photo print a locator map instead. */
+const places: readonly Place[] = [
+  { title: "Nagpur", code: "NAG", lat: 21.146, lon: 79.088, note: "Where I was born", coordinates: "21°08′45″ N 79°05′18″ E" },
+  { title: "Bombay", code: "BOM", lat: 19.076, lon: 72.878, note: "Home between moves", image: "/mumbai.jpg", coordinates: "19°04′34″ N 72°52′40″ E" },
+  { title: "Jersey City", code: "JYC", lat: 40.728, lon: -74.078, note: "First stop in the US", image: "/jersey.jpg", coordinates: "40°43′41″ N 74°04′41″ W" },
+  { title: "Raleigh", code: "RDU", lat: 35.78, lon: -78.638, note: "North Carolina years", coordinates: "35°46′47″ N 78°38′18″ W" },
+  { title: "Gaithersburg", code: "GAI", lat: 39.143, lon: -77.201, note: "Maryland years", coordinates: "39°08′36″ N 77°12′05″ W" },
+  { title: "Chicago", code: "CHI", lat: 41.878, lon: -87.63, note: "Illinois years", image: "/city-chicago.png", coordinates: "41°52′41″ N 87°37′47″ W" },
   { title: "Dallas", code: "DFW", lat: 32.777, lon: -96.797, note: "Where I am now", image: "/dallas.jpg", coordinates: "32°46′37″ N 96°47′49″ W" },
 ];
+const byCode = (code: Code) => places.find((city) => city.code === code)!;
+/** The whole route, every move in order. The returns to India were to Bombay. */
+const JOURNEY: Code[] = ["NAG", "BOM", "JYC", "BOM", "RDU", "BOM", "GAI", "CHI", "BOM", "DFW"];
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,9 +41,11 @@ function luminance(image: HTMLImageElement) {
   canvas.width = PICTURE_W; canvas.height = PICTURE_H;
   const context = canvas.getContext("2d", { willReadFrequently: true });
   if (!context) return null;
+  // Scale the whole image over the card rather than cutting a source rectangle: a srcset image reports its natural
+  // size in CSS pixels, but a source rectangle is read in the file's own pixels, which would crop the wrong corner.
   const { naturalWidth: width, naturalHeight: height } = image;
-  const crop = Math.min(width / PICTURE_W, height / PICTURE_H);
-  context.drawImage(image, (width - PICTURE_W * crop) / 2, (height - PICTURE_H * crop) / 2, PICTURE_W * crop, PICTURE_H * crop, 0, 0, PICTURE_W, PICTURE_H);
+  const scale = Math.max(PICTURE_W / width, PICTURE_H / height);
+  context.drawImage(image, (PICTURE_W - width * scale) / 2, (PICTURE_H - height * scale) / 2, width * scale, height * scale);
   const pixels = context.getImageData(0, 0, PICTURE_W, PICTURE_H).data;
   const values = new Float32Array(PICTURE_W * PICTURE_H);
   for (let i = 0; i < values.length; i++) values[i] = (pixels[i * 4] * .2126 + pixels[i * 4 + 1] * .7152 + pixels[i * 4 + 2] * .0722) / 255;
@@ -43,8 +56,26 @@ function luminance(image: HTMLImageElement) {
   return values;
 }
 
-export function GeoLabel({ place, placement = "above" }: { place: number; placement?: "above" | "below" }) {
-  const city = places[place];
+const smooth = (edge0: number, edge1: number, value: number) => { const t = clamp((value - edge0) / (edge1 - edge0), 0, 1); return t * t * (3 - 2 * t); };
+
+/** For a place without a photo: a locator cut from the map's own land data, centred on the place, coast drawn brighter. */
+function locator(city: Place) {
+  const centre = project(city.lat, city.lon), scale = 7; // px per grid cell
+  const values = new Float32Array(PICTURE_W * PICTURE_H);
+  for (let y = 0; y < PICTURE_H; y++) {
+    for (let x = 0; x < PICTURE_W; x++) {
+      const dx = x + .5 - PICTURE_W / 2, dy = y + .5 - PICTURE_H / 2;
+      const land = landAt(centre.x + dx / scale, centre.y + dy / scale), shore = smooth(.3, .7, land);
+      const distance = Math.hypot(dx, dy);
+      const mark = distance < 3.2 ? 1 : Math.abs(distance - 11) < .8 ? .85 : 0;
+      values[y * PICTURE_W + x] = Math.max(mark, .05 + shore * .36 + (1 - Math.abs(2 * shore - 1)) * .34);
+    }
+  }
+  return values;
+}
+
+export function GeoLabel({ place, placement = "above" }: { place: Code; placement?: "above" | "below" }) {
+  const city = byCode(place);
   const id = useId();
   const label = useRef<HTMLSpanElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -55,22 +86,23 @@ export function GeoLabel({ place, placement = "above" }: { place: number; placem
     return () => { cancelAnimationFrame(current.frame); window.clearTimeout(current.clear); };
   }, []);
 
-  /** Prints the photo into the card as white 1px dots: ordered (Bayer) dither, revealed along a diagonal. */
+  /** Prints the photo (or the locator) into the card as white 1px dots: ordered (Bayer) dither, revealed along a diagonal. */
   const print = () => {
-    const sheet = canvas.current, image = label.current?.querySelector("img");
-    if (!sheet || !image || reducedMotion()) return;
+    const sheet = canvas.current, image = city.image ? label.current?.querySelector("img") : null;
+    // A photo already shows under the canvas, so reduced motion simply skips the print; a locator prints at once.
+    if (!sheet || (city.image && (!image || reducedMotion()))) return;
     window.clearTimeout(job.current.clear);
     cancelAnimationFrame(job.current.frame);
     const start = () => {
       const context = sheet.getContext("2d");
-      job.current.tones ??= luminance(image);
+      job.current.tones ??= image ? luminance(image) : locator(city);
       const tones = job.current.tones;
       if (!context || !tones) return;
       const dots = context.createImageData(PICTURE_W, PICTURE_H);
       sheet.dataset.printing = "";
-      const begun = performance.now();
+      const begun = performance.now(), instant = reducedMotion();
       const draw = (now: number) => {
-        const progress = Math.min(1, (now - begun) / 520);
+        const progress = instant ? 1 : Math.min(1, (now - begun) / 520);
         for (let y = 0; y < PICTURE_H; y++) {
           for (let x = 0; x < PICTURE_W; x++) {
             const threshold = BAYER[(y & 7) * 8 + (x & 7)] / 64;
@@ -83,10 +115,21 @@ export function GeoLabel({ place, placement = "above" }: { place: number; placem
         context.putImageData(dots, 0, 0);
         if (progress < 1) job.current.frame = requestAnimationFrame(draw);
       };
-      job.current.frame = requestAnimationFrame(draw);
+      if (instant) draw(begun);
+      else job.current.frame = requestAnimationFrame(draw);
     };
-    if (image.complete && image.naturalWidth) start();
+    if (!image || (image.complete && image.naturalWidth)) start();
     else image.addEventListener("load", start, { once: true });
+  };
+
+  /** Near a screen edge the card slides inwards to stay whole; its pencil tick stays on the word. */
+  const fit = () => {
+    const card = label.current?.querySelector<HTMLElement>(`.${s.geoCard}`);
+    if (!card) return;
+    card.style.setProperty("--nudge", "0px");
+    const box = card.getBoundingClientRect(), width = document.documentElement.clientWidth, margin = 8;
+    const nudge = box.left < margin ? margin - box.left : box.right > width - margin ? width - margin - box.right : 0;
+    card.style.setProperty("--nudge", `${Math.round(nudge)}px`);
   };
 
   const unprint = () => {
@@ -103,12 +146,12 @@ export function GeoLabel({ place, placement = "above" }: { place: number; placem
   };
 
   return <span ref={label} className={s.geo} data-placement={placement} tabIndex={0} aria-describedby={id}
-    onPointerEnter={print} onPointerLeave={(event) => { if (event.pointerType !== "touch") unprint(); }}
-    onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) print(); }} onBlur={unprint}>
+    onPointerEnter={() => { fit(); print(); }} onPointerLeave={(event) => { if (event.pointerType !== "touch") unprint(); }}
+    onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) { fit(); print(); } }} onBlur={unprint}>
     {city.title}
     <span className={s.geoCard} role="tooltip" id={id}>
       <span className={s.geoPicture}>
-        <Image src={city.image} alt="" fill sizes="164px" />
+        {city.image && <Image src={city.image} alt="" fill sizes="164px" />}
         <canvas ref={canvas} width={PICTURE_W} height={PICTURE_H} aria-hidden="true" />
       </span>
       <span className={s.geoCoordinates}>{city.coordinates}</span>
@@ -118,33 +161,28 @@ export function GeoLabel({ place, placement = "above" }: { place: number; placem
 
 /* ───────────────────────── Polaroid board ───────────────────────── */
 
-/**
- * Each print: its file's true pixel size, a spot in the 1481px-wide design frame, and a turn.
- * Spots are measured from the top-left of the text block. `band` prints are measured from its bottom instead, so the
- * lower row always clears the list; `gutter` prints are pinned to the column's left edge, because the 1004px column
- * does not scale with the frame and would otherwise slide under them as the window narrows.
- */
+/** Each print: its file's true pixel size, its caption, and a turn. */
 const photographs = [
-  { src: "/me.jpg", caption: "somewhere in between", size: [700, 697], at: [22, 2], turn: -2.2, gutter: true },
-  { src: "/dallas.jpg", caption: "for the time being", size: [1400, 933], at: [376, 22], turn: 1.6, band: true },
-  { src: "/idris-ling.jpg", caption: "the best company", size: [900, 847], at: [1046, 112], turn: -1.4 },
-  { src: "/jersey.jpg", caption: "a place called home", size: [835, 900], at: [1204, 12], turn: 2.2 },
-  { src: "/hackutd2-drawer.jpg", caption: "lost in the pages", size: [1600, 1066], at: [178, 48], turn: -2.4, band: true },
-  { src: "/utdallas.jpg", caption: "the next chapter", size: [900, 875], at: [14, 26], turn: -1.8, band: true },
-  { src: "/mumbai.jpg", caption: "Bombay, always", size: [969, 1000], at: [66, 176], turn: 2.4, gutter: true },
-  { src: "/sketch-card.jpg", caption: "one more page", size: [900, 744], at: [800, 24], turn: 2.6 },
-  { src: "/cooking.jpg", caption: "made with love", size: [1200, 847], at: [1262, 222], turn: -2.4 },
-  { src: "/poetry.png", caption: "a thought, on paper", size: [730, 780], at: [866, 180], turn: -2 },
-  { src: "/sola-sahas-modal.jpg", caption: "an idea became a trip", size: [1200, 576], at: [566, 54], turn: -1.2, band: true },
-  { src: "/cooking1-card.jpg", caption: "worth the detour", size: [900, 648], at: [826, 18], turn: 2.4, band: true },
-  { src: "/films-card.jpg", caption: "one more rewatch", size: [900, 600], at: [962, 0], turn: 1.9 },
-  { src: "/telora-sola.png", caption: "a room full of builders", size: [1179, 870], at: [1012, 62], turn: -2.8, band: true },
-  { src: "/parkguard-modal.jpg", caption: "built with these people", size: [1100, 825], at: [1232, 30], turn: 1.8, band: true },
+  { src: "/me.jpg", caption: "somewhere in between", size: [700, 697], turn: -2.2 },
+  { src: "/dallas.jpg", caption: "for the time being", size: [1400, 933], turn: 1.6 },
+  { src: "/idris-ling.jpg", caption: "the best company", size: [900, 847], turn: -1.4 },
+  { src: "/jersey.jpg", caption: "a place called home", size: [835, 900], turn: 2.2 },
+  { src: "/hackutd2-drawer.jpg", caption: "lost in the pages", size: [1600, 1066], turn: -2.4 },
+  { src: "/utdallas.jpg", caption: "the next chapter", size: [900, 875], turn: -1.8 },
+  { src: "/mumbai.jpg", caption: "Bombay, always", size: [969, 1000], turn: 2.4 },
+  { src: "/sketch-card.jpg", caption: "one more page", size: [900, 744], turn: 2.6 },
+  { src: "/cooking.jpg", caption: "made with love", size: [1200, 847], turn: -2.4 },
+  { src: "/poetry.png", caption: "a thought, on paper", size: [730, 780], turn: -2 },
+  { src: "/sola-sahas-modal.jpg", caption: "an idea became a trip", size: [1200, 576], turn: -1.2 },
+  { src: "/cooking1-card.jpg", caption: "worth the detour", size: [900, 648], turn: 2.4 },
+  { src: "/films-card.jpg", caption: "one more rewatch", size: [900, 600], turn: 1.9 },
+  { src: "/telora-sola.png", caption: "a room full of builders", size: [1179, 870], turn: -2.8 },
+  { src: "/parkguard-modal.jpg", caption: "built with these people", size: [1100, 825], turn: 1.8 },
 ];
 /** Two prints start on top of the stack; everything else stacks in order. */
 const HEROES = [2, 10];
-/** The design frame, and where the text column's left edge sits in it. */
-const DESIGN_WIDTH = 1481, DESIGN_COLUMN = 238.5, WIDE = 1380;
+/** When the column has room beside the list, these three lean in a loose stack there; the rest gather below. */
+const BESIDE = [3, 2, 9];
 
 type Spot = { x: number; y: number; w: number; h: number; border: number; strip: number; photo: number; turn: number; slant: number };
 type Layout = { wide: boolean; width: number; height: number; shift: number; spots: Spot[] };
@@ -159,36 +197,48 @@ function measurePrints(scale: number) {
   });
 }
 
-/** Places every print in board coordinates for a board `width` wide beside a text block `textHeight` tall starting at `textLeft`. */
-function arrange(width: number, textLeft: number, textHeight: number, shift: number): Layout {
+/**
+ * Places every print inside the column, `width` wide, beside a text block whose right edge is `textRight` and whose
+ * height is `textHeight`. Nothing leaves the column: the board keeps the same measure as every other section.
+ */
+function arrange(width: number, textRight: number, textHeight: number, shift: number): Layout {
   const slant = (index: number) => (seeded(index, 5) * 2 - 1) * 1.5;
-  if (width >= WIDE) {
-    const k = width / DESIGN_WIDTH, sizes = measurePrints(k * .86), framed = measurePrints(.86);
-    const spots = photographs.map((photo, index) => {
-      // A gutter print's right edge keeps its design-frame distance from the column in plain pixels, so it covers the
-      // same sliver of text at every width instead of more as prints grow.
-      const x = photo.gutter ? Math.max(6, textLeft + photo.at[0] + framed[index].w - DESIGN_COLUMN - sizes[index].w) : photo.at[0] * k;
-      return { ...sizes[index], x, y: photo.band ? textHeight + photo.at[1] * k : photo.at[1] * k, turn: photo.turn, slant: slant(index) };
-    });
-    return { wide: true, width, shift, spots, height: Math.ceil(Math.max(...spots.map((spot) => spot.y + spot.h)) + 56 * k) };
-  }
-  // The pile: three to a row, overlapping by about a fifth, scaled down only when three will not fit.
   const natural = measurePrints(.86);
   const average = natural.reduce((sum, size) => sum + size.w, 0) / natural.length;
-  const sizes = measurePrints(.86 * clamp((width - 12) / (3 * average * .8), .5, 1));
-  const pitch = Math.round(sizes.reduce((sum, size) => sum + size.h, 0) / sizes.length * .8);
-  const spots = sizes.map((size, index) => {
-    const row = Math.floor(index / 3), column = index % 3, first = row * 3, count = Math.min(3, sizes.length - first);
-    const last = sizes[first + count - 1], right = width - 12 - last.w;
-    const x = column === 0 ? 6 : column === count - 1 ? right : (6 + sizes[first].w + right) / 2 - size.w / 2;
-    return {
+  // A row holds as many prints as fit overlapping by about a fifth: six across a full column, three on a phone.
+  const perRow = clamp(Math.floor((width - 12) / (average * .8)), 3, 6);
+  const sizes = measurePrints(.86 * clamp((width - 12) / (perRow * average * .8), .5, 1));
+  const room = width - textRight - 32;
+  const beside = width >= 900 && room >= Math.max(...BESIDE.map((index) => sizes[index].w)) * .9;
+  const spots: Spot[] = [];
+  let top = 8;
+  if (beside) {
+    // Down the strip right of the list, each print a little further in than the one above it.
+    const tallest = Math.max(...BESIDE.map((index) => sizes[index].h));
+    const step = Math.max(tallest * .45, (textHeight - tallest) / (BESIDE.length - 1));
+    BESIDE.forEach((index, order) => {
+      const size = sizes[index];
+      const x = width - size.w - 8 - (order % 2) * Math.min(48, room - size.w);
+      spots[index] = { ...size, x: clamp(x + (seeded(index, 2) * 2 - 1) * 6, textRight + 16, width - size.w), y: Math.max(0, order * step + (seeded(index, 3) * 2 - 1) * 6), turn: photographs[index].turn * 1.4, slant: slant(index) };
+    });
+    top = Math.max(textHeight, ...BESIDE.map((index) => spots[index].y + spots[index].h * .7)) + 36;
+  }
+  // The pile: rows that overlap by about a fifth, the first and last print of each row against the column's edges.
+  const rest = photographs.map((_, index) => index).filter((index) => !beside || !BESIDE.includes(index));
+  const pitch = Math.round(rest.reduce((sum, index) => sum + sizes[index].h, 0) / rest.length * .8);
+  rest.forEach((index, order) => {
+    const size = sizes[index], row = Math.floor(order / perRow), column = order % perRow;
+    const first = row * perRow, count = Math.min(perRow, rest.length - first);
+    const right = width - 12 - sizes[rest[first + count - 1]].w;
+    const x = count === 1 ? (width - size.w) / 2 : 6 + (right - 6) * column / (count - 1);
+    spots[index] = {
       ...size,
       x: clamp(x + (seeded(index, 2) * 2 - 1) * 7, 0, width - size.w),
-      y: Math.max(0, 8 + row * pitch + (seeded(index, 3) * 2 - 1) * 7),
+      y: Math.max(0, top + row * pitch + (seeded(index, 3) * 2 - 1) * 7),
       turn: (seeded(index, 4) * 2 - 1) * 6, slant: slant(index),
     };
   });
-  return { wide: false, width, shift: 0, spots, height: Math.ceil(Math.max(...spots.map((spot) => spot.y + spot.h)) + 24) };
+  return { wide: beside, width, shift: beside ? shift : 0, spots, height: Math.ceil(Math.max(...spots.map((spot) => spot.y + spot.h)) + 24) };
 }
 
 type Pair = [number, number];
@@ -604,18 +654,18 @@ export function PhotoWall() {
     const measure = () => {
       const first = parent.firstElementChild as HTMLElement | null, last = node.previousElementSibling as HTMLElement | null;
       if (!first || !last || first === node) return;
-      const width = Math.min(node.clientWidth, document.documentElement.clientWidth);
+      const width = node.clientWidth;
       const natural = node.offsetTop - (parseFloat(node.style.marginTop) || 0);
       const textHeight = last.offsetTop + last.offsetHeight - first.offsetTop;
       const shift = first.offsetTop - natural;
-      const textLeft = first.getBoundingClientRect().left - node.getBoundingClientRect().left;
+      // The list's own measure (not the block's) is where the free strip beside it begins.
+      const textRight = Math.round(Math.max(...Array.from(first.querySelectorAll("h2, ul"), (element) => element.getBoundingClientRect().right)) - node.getBoundingClientRect().left);
       // The board's own height feeds back into the parent's size; only a real change re-deals the prints.
-      const next = `${width} ${textLeft} ${textHeight} ${shift}`;
+      const next = `${width} ${textRight} ${textHeight} ${shift}`;
       if (next === inputs) return;
       inputs = next;
-      setLayout(arrange(width, textLeft, textHeight, shift));
+      setLayout(arrange(width, textRight, textHeight, shift));
     };
-    // The column stops growing at 1004px, so the full-bleed board itself is what reports a wider window.
     const observer = new ResizeObserver(measure);
     observer.observe(parent);
     observer.observe(node);
@@ -641,7 +691,7 @@ export function PhotoWall() {
     return () => { live = false; };
   }, [layout]);
 
-  return <div ref={wall} className={s.photoWall} data-bleed="" style={{ height: layout?.height ?? 0, marginTop: layout?.wide ? layout.shift : 0 }}>
+  return <div ref={wall} className={s.photoWall} style={{ height: layout?.height ?? 0, marginTop: layout?.wide ? layout.shift : 0 }}>
     <ul ref={list} className={s.prints} aria-label="Photographs, off the clock" aria-describedby={hint}>
       {layout?.spots.map((spot, index) => {
         const photo = photographs[index];
@@ -684,10 +734,10 @@ function subsolar(time: number) {
   return { declination, longitude: -15 * (hours - 12 + equation / 60) * Math.PI / 180 };
 }
 
-/** One character per land cell: "1" where the sun is below the horizon. */
-function nightMask(time: number) {
+/** One character per dot: "1" where the sun is below the horizon. */
+function nightMask(time: number, dots: readonly { lat: number; lon: number }[] = landCells) {
   const sun = subsolar(time), toRadians = Math.PI / 180;
-  return landCells.map((cell) => {
+  return dots.map((cell) => {
     const lat = cell.lat * toRadians;
     return Math.sin(lat) * Math.sin(sun.declination) + Math.cos(lat) * Math.cos(sun.declination) * Math.cos(cell.lon * toRadians - sun.longitude) < 0 ? "1" : "0";
   }).join("");
@@ -700,60 +750,273 @@ const Land = memo(function Land({ night }: { night: string }) {
 const MERIDIANS = [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150];
 const HOUR_LONGITUDES = [-180, -90, 0, 90];
 const EQUATOR = project(0, 0).y, CANCER = project(23.44, 0).y, CAPRICORN = project(-23.44, 0).y;
-// 2 000 km as a share of the map's width at the equator, where a Miller map is true to scale.
-const SCALE_BAR = 2000 / (2 * Math.PI * 6378.137) * 100;
+const spot = (code: Code) => { const city = byCode(code); return project(city.lat, city.lon); };
+
+/*
+ * Every move as a flight arc. Short hops bow gently; the seven crossings between India and the US nest, each a little
+ * higher than the last, so they read as one fan of trips rather than a single line drawn over itself.
+ */
+const LEGS = (() => {
+  let crossings = 0;
+  return JOURNEY.slice(1).map((to, index) => {
+    const from = JOURNEY[index], a = spot(from), b = spot(to);
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    const bow = length > 20 ? 13 + crossings++ * 3.1 : length * .5;
+    const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2 - bow;
+    return {
+      id: `${index}-${from}-${to}`, to,
+      d: `M${a.x.toFixed(2)} ${a.y.toFixed(2)}Q${cx.toFixed(2)} ${cy.toFixed(2)} ${b.x.toFixed(2)} ${b.y.toFixed(2)}`,
+      seconds: clamp(length / 16, 1.3, 4.2),
+      // Linger at each stop; at Dallas, rest before the journey starts over from Nagpur.
+      hold: index === JOURNEY.length - 2 ? 3.4 : .8,
+    };
+  });
+})();
+const CYCLE = LEGS.reduce((sum, leg) => sum + leg.seconds + leg.hold, 0);
+
+/*
+ * The eastern US and central India are too tight to read at world scale, so each gets a detail view, the way a
+ * drawing calls out a crowded corner: a chain-line circle on the map, a leader, and an enlargement set in open sea.
+ * The enlargement re-samples the land finer, so its dots keep the main map's pitch on screen.
+ */
+const DETAILS = [
+  // Detail A leans a little west so Dallas's ring clears the rim.
+  { letter: "A", ratio: "5:2", codes: ["JYC", "RDU", "GAI", "CHI", "DFW"] as Code[], lens: { x: 15, y: 39.5, r: 14 }, scale: 2.5, lean: -.35 },
+  { letter: "B", ratio: "3:1", codes: ["NAG", "BOM"] as Code[], lens: { x: 92, y: 45, r: 8 }, scale: 3, lean: 0 },
+].map((detail) => {
+  const points = detail.codes.map(spot);
+  const xs = points.map((point) => point.x), ys = points.map((point) => point.y);
+  const centre = { x: (Math.min(...xs) + Math.max(...xs)) / 2 + detail.lean, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+  const reach = detail.lens.r / detail.scale, pitch = 1 / detail.scale, steps = Math.ceil(reach / pitch);
+  const dots: { x: number; y: number; lat: number; lon: number }[] = [];
+  for (let j = -steps; j <= steps; j++) {
+    for (let i = -steps; i <= steps; i++) {
+      const x = centre.x + i * pitch, y = centre.y + j * pitch;
+      if (Math.hypot(i, j) * pitch < reach + pitch && landAt(x, y) > .5) dots.push({ x, y, ...unproject(x, y) });
+    }
+  }
+  const angle = Math.atan2(detail.lens.y - centre.y, detail.lens.x - centre.x);
+  const leader = { x1: centre.x + Math.cos(angle) * reach, y1: centre.y + Math.sin(angle) * reach, x2: detail.lens.x - Math.cos(angle) * detail.lens.r, y2: detail.lens.y - Math.sin(angle) * detail.lens.r };
+  // The callout's letter sits on the far side of its circle from the leader.
+  const tag = { x: centre.x - Math.cos(angle) * (reach + 1.3), y: centre.y - Math.sin(angle) * (reach + 1.3) };
+  const meridians = MERIDIANS.map((lon) => (lon + 180) / 360 * GRID.cols).filter((x) => Math.abs(x - centre.x) < reach);
+  const parallels = [EQUATOR, CANCER, CAPRICORN].filter((y) => Math.abs(y - centre.y) < reach);
+  return { ...detail, centre, reach, dots, leader, tag, meridians, parallels, view: `translate(${detail.lens.x} ${detail.lens.y}) scale(${detail.scale}) translate(${-centre.x} ${-centre.y})` };
+});
+const detailOf = (code: Code) => DETAILS.find((detail) => detail.codes.includes(code))!;
+/** Where a place's marker sits: inside its detail view, not on the crowded world map. */
+const markerSpot = (code: Code) => {
+  const { centre, lens, scale } = detailOf(code), point = spot(code);
+  return { x: lens.x + (point.x - centre.x) * scale, y: lens.y + (point.y - centre.y) * scale };
+};
+/** The routes, the leg being flown traced in behind the plane, and the plane. `k` is the drawing's magnification. */
+function Flight({ k, active, flying }: { k: number; active: number; flying: boolean }) {
+  return <>
+    {LEGS.map((leg, index) => <path key={leg.id} className={s.route} d={leg.d} data-leg={k === 1 ? index : undefined} data-active={(flying && index === active) || undefined}
+      style={k === 1 ? undefined : { strokeWidth: .42 / k, strokeDasharray: `.01 ${(1.16 / k).toFixed(3)}` }} />)}
+    {flying && <>
+      <path className={s.trace} d={LEGS[active].d} pathLength={1} data-trace="" style={{ strokeWidth: .3 / k }} />
+      <g className={s.plane} data-plane=""><circle r={1.6 / k} opacity=".16" /><circle r={.62 / k} /></g>
+    </>}
+  </>;
+}
+
+const LensLand = memo(function LensLand({ dots, night, scale }: { dots: { x: number; y: number }[]; night: string; scale: number }) {
+  const size = .44 / scale;
+  return <g className={s.land}>{dots.map((dot, index) => <rect key={index} x={dot.x - size / 2} y={dot.y - size / 2} width={size} height={size} data-night={night[index] === "1" ? "" : undefined} />)}</g>;
+});
+
+/*
+ * Three ways to read the map. Places is the plain one: the three cities most of the story happened in. Journey is
+ * every move in order, with a plane retracing it. Visitors is who has found their way here, by country and city.
+ */
+type View = "places" | "journey" | "visitors";
+type Range = "all" | "day";
+type Seen = { city: string; country: string | null; at: number };
+type Presence = { available: boolean; you?: { city: string | null; country: string | null; cell: string | null }; previous?: Seen | null };
+type Tally = {
+  available: boolean; range: Range; total: number; nations: number; places: number; last: Seen | null;
+  countries: { code: string; count: number }[]; cities: { city: string; country: string; count: number }[]; cells: { x: number; y: number; count: number }[];
+};
+const VIEWS: { id: View; label: string; caption: string }[] = [
+  { id: "places", label: "Places", caption: "Places that shaped me." },
+  { id: "journey", label: "Journey", caption: "Every move, in order." },
+  { id: "visitors", label: "Visitors", caption: "Who has been here." },
+];
+const HOMES: { code: Code; note: string }[] = [{ code: "BOM", note: "Where I'm from" }, { code: "JYC", note: "Where I grew up" }, { code: "DFW", note: "Where I am now" }];
 const westToEast = [...places].sort((a, b) => a.lon - b.lon);
+
+const regionNames = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
+const countryName = (code: string | null) => { if (!code) return ""; try { return regionNames?.of(code) ?? code; } catch { return code; } };
+const ago = (at: number, now: number) => {
+  const minutes = Math.round((now - at) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+};
+const read = (key: string) => { try { return sessionStorage.getItem(key); } catch { return null; } };
+const keep = (key: string) => { try { sessionStorage.setItem(key, "1"); } catch { /* counted again next load */ } };
+
+type Pin = { key: string; code?: Code; title: string; label: string; x: number; y: number; now?: boolean };
 
 export function PlacesMap() {
   const root = useRef<HTMLDivElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const swap = useRef(0);
-  const [view, setView] = useState<"all" | "now">("all");
-  const [markers, setMarkers] = useState<{ view: "all" | "now"; leaving: boolean; round: number }>({ view: "all", leaving: false, round: 0 });
-  const [selected, setSelected] = useState(2);
+  const clock = useRef(0);
+  const clipId = useId();
+  const [view, setView] = useState<View>("places");
+  const [markers, setMarkers] = useState<{ view: View; leaving: boolean; round: number }>({ view: "places", leaving: false, round: 0 });
+  const [selected, setSelected] = useState<Code>("DFW");
+  const [pointing, setPointing] = useState<Code | null>(null);
   const [seen, setSeen] = useState(false);
+  const [inView, setInView] = useState(false);
   const [now, setNow] = useState<number | null>(null);
+  const [flying, setFlying] = useState(false);
+  const [active, setActive] = useState(0);
+  const [presence, setPresence] = useState<Presence>({ available: false });
+  const [range, setRange] = useState<Range>("all");
+  const [tallies, setTallies] = useState<Partial<Record<Range, Tally>>>({});
+  const [panelHeight, setPanelHeight] = useState<number | null>(null);
 
   useEffect(() => {
     const update = () => setNow(Date.now());
-    const first = window.setTimeout(update, 0);
+    const first = window.setTimeout(() => { update(); setFlying(!reducedMotion()); }, 0);
     const timer = window.setInterval(update, 20_000);
     const node = root.current;
-    const observer = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setSeen(true); observer.disconnect(); } }, { threshold: .25 });
+    const observer = new IntersectionObserver(([entry]) => {
+      setInView(entry.isIntersecting);
+      if (entry.isIntersecting && entry.intersectionRatio >= .25) setSeen(true);
+    }, { threshold: [0, .25] });
     if (node) observer.observe(node);
     return () => { window.clearTimeout(first); window.clearInterval(timer); window.clearTimeout(swap.current); observer.disconnect(); };
   }, []);
 
+  // Count this visit once per session; a Global Privacy Control or Do Not Track signal is honoured by not counting.
+  useEffect(() => {
+    const controller = new AbortController();
+    const signal = (navigator as Navigator & { globalPrivacyControl?: boolean }).globalPrivacyControl === true || navigator.doNotTrack === "1";
+    const count = !signal && !read("sahas:visit");
+    fetch("/api/visitors", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ count }), signal: controller.signal })
+      .then((response) => response.json() as Promise<Presence>)
+      .then((answer) => { if (count && answer.available) keep("sahas:visit"); setPresence(answer); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
+  // The tallies load once the map has been seen, so the Visitors view opens already filled in.
+  useEffect(() => {
+    if (!seen || !presence.available || (view !== "visitors" && range !== "all") || tallies[range]) return;
+    const controller = new AbortController();
+    fetch(`/api/visitors?range=${range}`, { signal: controller.signal })
+      .then((response) => response.json() as Promise<Tally>)
+      .then((answer) => { if (answer.available) setTallies((current) => ({ ...current, [range]: answer })); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [seen, presence.available, view, range, tallies]);
+
+  // One plane retraces the whole journey, leg by leg, pausing at each stop. It only runs while the map is on screen,
+  // and picks up where it left off. Every copy of the plane (the map and both detail views) moves together.
+  const running = flying && seen && inView && markers.view === "journey";
+  useEffect(() => {
+    const node = root.current;
+    if (!running || !node) return;
+    const legs = [...node.querySelectorAll<SVGPathElement>("[data-leg]")];
+    const lengths = legs.map((leg) => leg.getTotalLength());
+    let frame = 0, last = performance.now(), current = -1;
+    const tick = (time: number) => {
+      clock.current += Math.min(64, time - last) / 1000;
+      last = time;
+      let t = clock.current % CYCLE, index = 0;
+      while (t > LEGS[index].seconds + LEGS[index].hold) { t -= LEGS[index].seconds + LEGS[index].hold; index++; }
+      const progress = Math.min(1, t / LEGS[index].seconds), eased = .5 - Math.cos(progress * Math.PI) / 2;
+      const point = legs[index].getPointAtLength(lengths[index] * eased);
+      node.querySelectorAll("[data-plane]").forEach((plane) => plane.setAttribute("transform", `translate(${point.x.toFixed(3)} ${point.y.toFixed(3)})`));
+      // The trace swaps to the new leg on React's next render, so hold it empty until the plane has actually left.
+      node.querySelectorAll<SVGPathElement>("[data-trace]").forEach((trace) => { trace.style.strokeDasharray = index === current ? `${eased.toFixed(4)} 2` : "0 2"; });
+      if (index !== current) { current = index; setActive(index); }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [running]);
+
+  // The list under the map changes length with the view; its box eases to the new height instead of jumping.
+  useLayoutEffect(() => {
+    const node = panel.current?.firstElementChild;
+    if (!node) return;
+    const observer = new ResizeObserver(() => setPanelHeight(Math.ceil(node.getBoundingClientRect().height)));
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
+
   const night = useMemo(() => now === null ? "" : nightMask(now), [now]);
+  const lensNight = useMemo(() => DETAILS.map((detail) => now === null ? "" : nightMask(now, detail.dots)), [now]);
   const hours = now === null ? null : HOUR_LONGITUDES.map((lon) => {
     const date = new Date(now);
     const hour = Math.floor((((date.getUTCHours() + date.getUTCMinutes() / 60 + lon / 15) % 24) + 24) % 24);
     return `${String(hour).padStart(2, "0")}:00`;
   });
 
-  const choose = (next: "all" | "now") => {
+  const choose = (next: View) => {
     if (next === view) return;
     setView(next);
-    if (next === "now") setSelected(2);
     // The current markers fold away first; the new set unfolds once they have gone.
     setMarkers((current) => ({ ...current, leaving: true }));
     window.clearTimeout(swap.current);
     swap.current = window.setTimeout(() => setMarkers((current) => ({ view: next, leaving: false, round: current.round + 1 })), 500);
   };
 
-  const visible = (view === "now" ? [places[2]] : places);
-  const pinned = westToEast.filter((city) => markers.view === "all" || city.code === "DFW");
+  const tally = tallies[range] ?? (view === "visitors" ? tallies.all : undefined);
+  const you = presence.you?.cell ? presence.you.cell.split(",").map(Number) : null;
+  const pins: Pin[] = markers.view === "places"
+    ? HOMES.map(({ code, note }) => { const city = byCode(code), point = spot(code); return { key: code, code, title: city.title, label: `${city.title}: ${note}`, x: point.x, y: point.y, now: code === "DFW" }; })
+    : markers.view === "journey"
+      ? westToEast.map((city) => { const point = markerSpot(city.code); return { key: city.code, code: city.code, title: city.title, label: `${city.title}: ${city.note}`, x: point.x, y: point.y, now: city.code === "DFW" }; })
+      : you ? [{ key: "you", title: presence.you?.city ? `You, ${presence.you.city}` : "You", label: `You are here${presence.you?.city ? `: ${presence.you.city}` : ""}`, x: you[0] + .5, y: you[1] + .5, now: true }] : [];
+  const heading = running ? LEGS[active].to : null;
+  // Present-or-absent attributes: React would print `false` as the text "false", which still matches [data-hidden].
+  const offJourney = markers.view === "journey" ? undefined : "";
+  const peak = Math.max(1, ...(tally?.cells.map((cell) => cell.count) ?? [1]));
+  const lastVisitor = presence.previous ?? tally?.last ?? null;
+  const caption = VIEWS.find((item) => item.id === view)!.caption;
+  const label = view === "visitors"
+    ? `Dot map of the world marking the cities visitors have come from${tally ? `: ${tally.total.toLocaleString("en-US")} visits from ${tally.nations} countries` : ""}.`
+    : view === "journey"
+      ? "Dot map of the world tracing every move from Nagpur, through Bombay, Jersey City, Raleigh, Gaithersburg and Chicago, to Dallas, with enlarged views of the eastern United States and central India. Land currently in night is shaded blue."
+      : "Dot map of the world marking Bombay, Jersey City and Dallas. Land currently in night is shaded blue.";
 
-  return <div ref={root} className={s.placesMap} data-seen={seen || undefined}>
+  const row = (city: Place, note: string, order: number) => <li key={`${view}-${city.code}`} style={{ "--row": `${order * 34}ms` } as CSSProperties}>
+    <button type="button" aria-pressed={selected === city.code} data-here={city.code === heading || undefined} onClick={() => setSelected(city.code)}
+      onPointerEnter={() => setPointing(city.code)} onPointerLeave={() => setPointing(null)} onFocus={() => setPointing(city.code)} onBlur={() => setPointing(null)}>
+      <span className={s.code}>{city.code}</span><span className={s.name}>{city.title}</span><i className={s.leader} aria-hidden="true" /><span className={s.placeNote}>{note}</span>
+    </button>
+  </li>;
+  const ranked = (rows: { key: string; name: string; count: number }[], title: string) => {
+    const most = Math.max(1, ...rows.map((item) => item.count));
+    return <div className={s.ranking}>
+      <p className={s.rankingTitle}>{title}</p>
+      <ol>{rows.map((item, order) => <li key={item.key} style={{ "--row": `${order * 34}ms`, "--share": item.count / most } as CSSProperties}>
+        <span className={s.code}>{String(order + 1).padStart(2, "0")}</span><span className={s.name}>{item.name}</span><i className={s.leader} aria-hidden="true" />
+        <i className={s.bar} aria-hidden="true" /><span className={s.count}>{item.count.toLocaleString("en-US")}</span>
+      </li>)}</ol>
+    </div>;
+  };
+
+  return <div ref={root} className={s.placesMap} data-seen={seen || undefined} data-view={markers.view}>
     <div className={s.mapHeader}>
-      <p className={s.mapCaption}>Places that shaped me.</p>
-      <div className={s.pills} role="group" aria-label="Places shown">
-        <button type="button" aria-pressed={view === "all"} onClick={() => choose("all")}>All places</button>
-        <button type="button" aria-pressed={view === "now"} onClick={() => choose("now")}>Now</button>
+      <p className={s.mapCaption} aria-live="polite">{caption}</p>
+      <div className={s.pills} role="group" aria-label="Map view">
+        {VIEWS.filter((item) => item.id !== "visitors" || presence.available).map((item) =>
+          <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => choose(item.id)}>{item.label}</button>)}
       </div>
     </div>
-    <p className={s.mapNote} aria-live="polite">{places[selected].title} · {places[selected].note}</p>
     <div className={s.mapPlate}>
-      <svg viewBox={`0 0 ${GRID.cols} ${GRID.rows}`} role="img" aria-label="Dot map of the world marking Bombay, Jersey City and Dallas, with the land currently in night shaded blue">
+      <svg viewBox={`0 0 ${GRID.cols} ${GRID.rows}`} role="img" aria-label={label}>
+        <defs>{DETAILS.map((detail) => <clipPath key={detail.letter} id={`${clipId}-${detail.letter}`}><circle cx={detail.lens.x} cy={detail.lens.y} r={detail.lens.r} /></clipPath>)}</defs>
         <g className={s.graticule}>
           {MERIDIANS.map((lon) => { const x = (lon + 180) / 360 * GRID.cols; return <line key={lon} x1={x} x2={x} y1="0" y2={GRID.rows} />; })}
           <line x1="0" x2={GRID.cols} y1={CANCER} y2={CANCER} strokeDasharray=".8 .8" />
@@ -761,37 +1024,81 @@ export function PlacesMap() {
           <line className={s.equator} x1="0" x2={GRID.cols} y1={EQUATOR} y2={EQUATOR} />
         </g>
         <Land night={night} />
+        <g className={s.visits} data-hidden={markers.view !== "visitors" || undefined} aria-hidden="true">
+          {tally?.cells.map((cell, index) => <rect key={`${cell.x},${cell.y}`} x={cell.x + .08} y={cell.y + .08} width=".84" height=".84"
+            style={{ "--heat": (.3 + .7 * Math.log1p(cell.count) / Math.log1p(peak)).toFixed(3), "--in": `${(index % 48) * 14}ms` } as CSSProperties} />)}
+        </g>
+        <g className={s.routes} data-hidden={offJourney} aria-hidden="true"><Flight k={1} active={active} flying={flying} /></g>
+        <g className={s.stops} data-hidden={offJourney} aria-hidden="true">{places.map((city) => { const point = spot(city.code); return <rect key={city.code} x={point.x - .3} y={point.y - .3} width=".6" height=".6" />; })}</g>
+        <g className={s.details} data-hidden={offJourney} aria-hidden="true">
+          {DETAILS.map((detail) => <g key={detail.letter} className={s.detail}>
+            <circle className={s.callout} cx={detail.centre.x} cy={detail.centre.y} r={detail.reach} />
+            <line className={s.calloutLeader} {...detail.leader} />
+            <circle className={s.lensPaper} cx={detail.lens.x} cy={detail.lens.y} r={detail.lens.r} />
+            <g clipPath={`url(#${clipId}-${detail.letter})`}>
+              <g transform={detail.view}>
+                <g className={s.lensGrid} style={{ strokeWidth: .12 / detail.scale }}>
+                  {detail.meridians.map((x) => <line key={x} x1={x} x2={x} y1={detail.centre.y - detail.reach} y2={detail.centre.y + detail.reach} />)}
+                  {detail.parallels.map((y) => <line key={y} x1={detail.centre.x - detail.reach} x2={detail.centre.x + detail.reach} y1={y} y2={y} strokeDasharray={`${.8 / detail.scale} ${.8 / detail.scale}`} />)}
+                </g>
+                <LensLand dots={detail.dots} night={lensNight[DETAILS.indexOf(detail)]} scale={detail.scale} />
+                <g className={s.routes}><Flight k={detail.scale} active={active} flying={flying} /></g>
+              </g>
+            </g>
+            <circle className={s.lensRim} cx={detail.lens.x} cy={detail.lens.y} r={detail.lens.r} pathLength={1} />
+          </g>)}
+        </g>
       </svg>
-      {pinned.map((city, order) => {
-        const index = places.indexOf(city), point = project(city.lat, city.lon);
-        return <button key={`${markers.round}-${city.code}`} type="button" className={s.marker} data-now={city.code === "DFW" || undefined} data-leaving={markers.leaving || undefined}
-          aria-pressed={selected === index} aria-label={`${city.title}: ${city.note}`}
-          style={{ left: `${point.x / GRID.cols * 100}%`, top: `${point.y / GRID.rows * 100}%`, "--in": `${Math.floor((city.lon + 180) / 20) * 18}ms`, "--out": `${order * 14}ms` } as CSSProperties}
-          onClick={() => setSelected(index)}>
+      <span className={s.detailLabels} data-hidden={offJourney} aria-hidden="true">
+        {DETAILS.map((detail) => <Fragment key={detail.letter}>
+          <span className={s.detailTag} style={{ left: `${detail.tag.x / GRID.cols * 100}%`, top: `${detail.tag.y / GRID.rows * 100}%` }}>{detail.letter}</span>
+          <span className={s.detailCaption} style={{ left: `${detail.lens.x / GRID.cols * 100}%`, top: `${(detail.lens.y + detail.lens.r + .9) / GRID.rows * 100}%` }}>Detail {detail.letter} · {detail.ratio}</span>
+        </Fragment>)}
+      </span>
+      {pins.map((pin, order) => {
+        const style = { left: `${pin.x / GRID.cols * 100}%`, top: `${pin.y / GRID.rows * 100}%`, "--in": `${Math.floor(pin.x / GRID.cols * 18) * 18}ms`, "--out": `${order * 14}ms` } as CSSProperties;
+        const body = <>
           <span className={s.markerBody} aria-hidden="true">
-            {city.code === "DFW" && <><i className={s.pulse} /><i className={s.pulse} /><i className={s.ring} /></>}
+            {pin.now && <><i className={s.pulse} /><i className={s.pulse} /><i className={s.ring} /></>}
             <i className={s.markerDot} />
           </span>
-          <span className={s.markerTip} aria-hidden="true">{city.title}</span>
-        </button>;
+          <span className={s.markerTip} aria-hidden="true">{pin.title}</span>
+        </>;
+        const code = pin.code;
+        return code
+          ? <button key={`${markers.round}-${pin.key}`} type="button" className={s.marker} style={style} data-now={pin.now || undefined} data-leaving={markers.leaving || undefined}
+            data-here={code === heading || undefined} data-pointing={code === pointing || undefined} aria-pressed={selected === code} aria-label={pin.label} onClick={() => setSelected(code)}>{body}</button>
+          : <span key={`${markers.round}-${pin.key}`} className={s.marker} style={style} data-now="" data-leaving={markers.leaving || undefined} role="img" aria-label={pin.label}>{body}</span>;
       })}
       <div className={s.hourRule} aria-hidden="true">
         {HOUR_LONGITUDES.map((lon, index) => <span key={lon} style={{ left: `${(lon + 180) / 360 * 100}%` }}>{hours?.[index] ?? "--:00"}</span>)}
       </div>
-      <div className={s.scaleBar} aria-hidden="true">
-        <svg style={{ width: `${SCALE_BAR}%` }} height="5"><line x1="0" x2="100%" y1="4.5" y2="4.5" /><line x1="0" x2="0" y1="1" y2="5" /><line x1="100%" x2="100%" y1="1" y2="5" /></svg>
-        <span>2 000 km at the equator</span>
+    </div>
+    <div ref={panel} className={s.mapPanel} style={{ height: panelHeight ?? undefined }}>
+      <div>
+        {view === "places" && <ul className={s.register}>{HOMES.map(({ code, note }, order) => row(byCode(code), note, order))}</ul>}
+        {view === "journey" && <ul className={s.register}>{places.map((city, order) => row(city, city.note, order))}</ul>}
+        {view === "visitors" && <div className={s.visitors} data-loading={!tallies[range] || undefined}>
+          <div className={s.visitorsHead}>
+            <p className={s.lastVisitor}>{lastVisitor && now
+              ? <>Last visitor · {lastVisitor.city}{lastVisitor.country ? `, ${lastVisitor.country}` : ""} · {ago(lastVisitor.at, now)}</>
+              : "Counting every visit, by city and country"}</p>
+            <div className={s.pills} role="group" aria-label="Time range">
+              <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}>All time</button>
+              <button type="button" aria-pressed={range === "day"} onClick={() => setRange("day")}>24 h</button>
+            </div>
+          </div>
+          {tally && (tally.total > 0
+            ? <>
+              <p className={s.visitorsTotal}>{tally.total.toLocaleString("en-US")} {tally.total === 1 ? "visit" : "visits"} · {tally.places} {tally.places === 1 ? "city" : "cities"} · {tally.nations} {tally.nations === 1 ? "country" : "countries"}{range === "day" ? " · last 24 hours" : ""}</p>
+              <div className={s.rankings}>
+                {ranked(tally.countries.map((item) => ({ key: item.code, name: countryName(item.code), count: item.count })), "Countries")}
+                {ranked(tally.cities.map((item) => ({ key: `${item.city}|${item.country}`, name: `${item.city}${item.country ? `, ${item.country}` : ""}`, count: item.count })), "Cities")}
+              </div>
+            </>
+            : <p className={s.visitorsTotal}>{range === "day" ? "Nobody in the last 24 hours. Yet." : "Nobody counted yet. You could be the first."}</p>)}
+        </div>}
       </div>
     </div>
-    <ul className={s.register}>
-      {visible.map((city, order) => {
-        const index = places.indexOf(city);
-        return <li key={`${view}-${city.code}`} style={{ "--row": `${order * 34}ms` } as CSSProperties}>
-          <button type="button" aria-pressed={selected === index} onClick={() => setSelected(index)}>
-            <span className={s.code}>{city.code}</span><span className={s.name}>{city.title}</span><i className={s.leader} aria-hidden="true" /><span className={s.placeNote}>{city.note}</span>
-          </button>
-        </li>;
-      })}
-    </ul>
   </div>;
 }

@@ -1,0 +1,129 @@
+/*
+ * The fortune cookie, in graphite on the sheet. Wide screens set it in the open space right of the intro, with the
+ * slip unrolling beneath it; narrower ones keep it in the flow under the intro, so the slip never covers the work.
+ */
+.fortune {
+  --spring: linear(0, .079, .267, .499, .726, .916, 1.054, 1.137, 1.171, 1.169, 1.142, 1.103, 1.063, 1.027, .999, .981, .972, .97, .973, .979, .986, .993, .998, 1.002, 1.004, 1.005, 1.005, 1.004, 1.003, 1.002, 1.001, 1);
+  --ink: #0a0c10;
+  position: relative; display: grid; justify-items: end; width: 252px;
+}
+
+/* ---- The drawing ---- */
+.cookie { display: block; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cookie[aria-disabled="true"] { cursor: default; }
+.cookie:focus-visible { outline: 1.5px solid #2e6fff; outline-offset: 2px; }
+.cookie svg { display: block; width: 140px; height: 100px; overflow: visible; }
+
+.ink { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; }
+.outline { stroke-width: 1.15; opacity: .85; }
+.crease { stroke-width: .9; opacity: .72; }
+.fine { stroke-width: .65; opacity: .55; }
+.hatch line { stroke: var(--ink); stroke-width: .5; opacity: .34; }
+.ground path { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-width: .7; opacity: .4; }
+.ground .shadow { stroke-width: .6; opacity: .26; }
+.tab { fill: #fff; stroke: var(--ink); stroke-width: .7; stroke-linejoin: round; opacity: .8; transition: opacity .12s ease; }
+.dimension path { fill: none; stroke: var(--ink); stroke-width: .6; opacity: .32; }
+.dimension text { font: 7px var(--font-mono), monospace; letter-spacing: .06em; fill: var(--ink); opacity: .5; }
+
+/* Drawn in line by line the first time it's seen, and again for every new cookie; the shading comes in last. */
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.fortune[data-seen] .draw { animation: draw 1s cubic-bezier(.45, .05, .3, 1) var(--delay, 0s) forwards; }
+.hatch, .shadow, .dimension, .tab { opacity: 0; transition: opacity .6s ease 1s; }
+.fortune[data-seen] :is(.hatch, .dimension) { opacity: 1; }
+.fortune[data-seen] .shadow { opacity: .26; }
+.fortune[data-seen] .tab { opacity: .8; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+
+/* A small lift on hover, a squeeze on press. */
+.lift { transform-origin: 70px 78px; transition: translate .3s cubic-bezier(.3, .7, .2, 1), scale .12s ease; }
+.fortune[data-phase="whole"] .cookie:hover .lift { translate: 0 -1.5px; }
+.fortune[data-phase="whole"] .cookie:active .lift { scale: .97; translate: 0 .5px; }
+
+/* The crack: a jagged pencil line down the fold, and the halves spring apart from where they rest. */
+.crackEdge { fill: none; stroke-width: .9; opacity: 0; transition: opacity .1s ease; }
+.half { transition: transform 1s var(--spring), opacity .35s ease; }
+/* Each half rocks back on its wing tip, the point that's on the table, so the broken edges lift and part. */
+.half[data-side="left"] { transform-origin: 16px 64px; }
+.half[data-side="right"] { transform-origin: 124px 64px; }
+.fortune[data-phase="cracked"] .half[data-side="left"] { transform: translate(-6px, 0) rotate(-10deg); }
+.fortune[data-phase="cracked"] .half[data-side="right"] { transform: translate(6px, 0) rotate(9deg); }
+.fortune:not([data-phase="whole"]) .crackEdge { opacity: .75; }
+.fortune:not([data-phase="whole"]) .tab { opacity: 0; transition-delay: 0s; transition-duration: .08s; }
+
+.crumbs circle { fill: var(--ink); opacity: 0; }
+.fortune[data-phase="cracked"] .crumbs circle { animation: crumb .75s cubic-bezier(.2, .65, .35, 1) var(--delay) forwards; }
+@keyframes crumb {
+  0% { opacity: .6; translate: 0 0; }
+  40% { translate: calc(var(--dx) * .55px) calc(var(--up) * -1px); }
+  100% { opacity: .5; translate: calc(var(--dx) * 1px) calc(var(--fall) * 1px); }
+}
+.fortune[data-phase="clearing"] :is(.half, .crumbs) { opacity: 0; transition: opacity .35s ease; }
+
+/* ---- The note in the margin ---- */
+.note {
+  position: absolute; top: 30px; right: 146px; display: flex; align-items: flex-end; gap: 2px;
+  font: 14px/1 var(--font-hand), cursive; color: #8b909a; white-space: nowrap; rotate: -4deg;
+  pointer-events: none; transition: opacity .3s ease, color .2s ease;
+}
+.note svg { fill: none; stroke: currentColor; stroke-width: 1.1; stroke-linecap: round; margin-bottom: -8px; }
+.fortune:has(.cookie:is(:hover, :focus-visible)) .note { color: #565b64; }
+.fortune:not([data-phase="whole"]) .note { opacity: 0; }
+
+/* ---- The slip ---- */
+.slip {
+  --from: inset(0 70px 0 calc(100% - 70px));
+  width: 100%; margin-top: 2px; perspective: 700px;
+  animation: unroll .55s cubic-bezier(.25, .7, .2, 1) .16s both;
+}
+.fortune[data-phase="clearing"] .slip { opacity: 0; translate: 0 -6px; transition: opacity .3s ease, translate .3s ease; }
+@keyframes unroll {
+  from { clip-path: var(--from); translate: 0 -10px; }
+  to { clip-path: inset(-40px); translate: 0 0; }
+}
+.sheet { display: grid; transform-style: preserve-3d; transition: transform .9s var(--spring); }
+.slip[data-flipped] .sheet { transform: rotateX(180deg); }
+.face {
+  grid-area: 1 / 1; display: grid; align-content: center; gap: 5px; min-height: 58px; padding: 9px 12px 8px;
+  background: #fff; border: 1px solid rgba(16, 20, 28, .16); border-radius: 1.5px; rotate: var(--lean);
+  box-shadow: 0 1px 0 rgba(16, 20, 28, .04), 0 12px 20px -14px rgba(16, 20, 28, .4);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  font: 9.5px/1.55 var(--font-mono), monospace; letter-spacing: .04em; color: var(--ink);
+}
+.face p { margin: 0; }
+.back { transform: rotateX(180deg); }
+/* Typed onto the slip one character at a time, once it has unrolled. */
+.text span { opacity: 0; animation: type 1ms linear calc(.62s + var(--i) * 15ms) forwards; }
+@keyframes type { to { opacity: 1; } }
+.meta { display: flex; justify-content: space-between; }
+.meta, .label { font-size: 7.5px; letter-spacing: .14em; text-transform: uppercase; color: #a1a5ad; }
+.row { display: flex; align-items: baseline; gap: 10px; }
+.row .label { flex: 0 0 38px; }
+.numbers { font-size: 10.5px; letter-spacing: .14em; white-space: pre; }
+.word { font: 500 14px/1.2 "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", "Nirmala UI", Mangal, sans-serif; letter-spacing: 0; }
+.latin { font-style: normal; color: #565b64; }
+.meaning { padding-left: 48px; color: #8b909a; }
+
+.controls { display: flex; justify-content: flex-end; align-items: center; gap: 8px; margin-top: 2px; font: 8.5px/1 var(--font-mono), monospace; letter-spacing: .12em; text-transform: uppercase; color: #b4b8bf; animation: fade .4s ease 1.3s both; }
+.controls button { padding: 12px 2px; border: 0; background: none; color: #8b909a; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; transition: color .15s; }
+.controls button:hover { color: var(--ink); }
+.controls button:focus-visible { outline: 1.5px solid #2e6fff; outline-offset: -6px; border-radius: 3px; }
+@keyframes fade { from { opacity: 0; } }
+
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* In the flow (narrower screens): everything hangs from the left, and the note sits to the cookie's right. */
+@media (max-width: 1099px) {
+  .fortune { justify-items: start; width: min(300px, 100%); }
+  .slip { --from: inset(0 calc(100% - 70px) 0 70px); }
+  .note { right: auto; left: 150px; flex-direction: row-reverse; rotate: 3deg; }
+  .note svg { scale: -1 1; }
+  .controls { justify-content: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .draw { stroke-dashoffset: 0; animation: none !important; }
+  .hatch, .shadow, .dimension, .tab, .half, .lift, .sheet { transition-duration: .01s !important; transition-delay: 0s !important; }
+  .crumbs { display: none; }
+  .slip, .controls { animation: fade .3s ease both; }
+  .text span { opacity: 1; animation: none; }
+}

@@ -32,7 +32,6 @@
 .skipLink:focus { top: 12px; }
 .topbar { min-height: 78px; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
 .brand { display: flex; align-items: center; gap: 11px; font-size: 14px; }
-.brandMark { background: #202227; width: 25px; height: 25px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 22px; font-weight: 600; letter-spacing: -2px; line-height: 1; padding: 0 3px 3px 0; }
 .topbarRight { display: flex; align-items: center; gap: 24px; font-size: 12px; }
 .topbarRight a { display: inline-flex; gap: 6px; align-items: center; }
 .clock { display: flex; align-items: center; gap: 9px; color: var(--muted); font-family: var(--font-mono), monospace; font-size: 10px; }
@@ -122,7 +121,6 @@
 .footerMusic { display: flex; align-items: center; margin-top: 22px; gap: 16px; font-family: var(--font-mono), monospace; font-size: 9px; color: #d5dfff; }.footerMusic > button { background: none; border: 0; padding: 5px 0; display: flex; gap: 12px; color: inherit; white-space: nowrap; margin-left: auto; }.footerMusic > button:hover { color: #fff; }.footerMusic > span:empty { display: none; }
 .listening { display: flex; align-items: center; gap: 10px; min-width: 0; }.listening > span:last-child { overflow-wrap: anywhere; }.listening a { color: #fff; }.equalizer { display: flex; align-items: flex-end; gap: 2px; height: 12px; min-width: 14px; }.equalizer i { width: 2px; height: 3px; background: currentColor; }.equalizer[data-playing] i { animation: equalize 1s ease-in-out infinite alternate; }.equalizer i:nth-child(2) { animation-delay: -.3s; }.equalizer i:nth-child(3) { animation-delay: -.6s; }.equalizer i:nth-child(4) { animation-delay: -.2s; }
 
-.footerBottom { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 35px; font-family: var(--font-mono), monospace; font-size: 8px; color: #d6e0ff; }
 .dialog { padding: 0; border: 1px solid #c5cbd5; border-radius: 5px; width: min(820px, calc(100% - 32px)); max-height: calc(100dvh - 56px); color: #20242c; background: #fff; font-family: var(--font-sans), sans-serif; line-height: 1.75; overscroll-behavior: contain; }
 .dialog::backdrop { background: #10141cca; }
 .dialogBar { position: sticky; top: 0; z-index: 3; background: #fff; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid #e0e3e9; }
@@ -137,10 +135,10 @@
   .site { --frame-inset: 30px; }.container { width: calc(100% - 116px); }.clock { display: none; }
 }
 @media (max-width: 760px) {
-  .container { width: calc(100% - 80px); }.site { --frame-inset: 18px; }.topbarRight { gap: 17px; }.topbar { min-height: 70px; }.identity { padding-top: 45px; }.intro { padding-bottom: 45px; }.bio { font-size: 15px; }.introMeta { gap: 20px; flex-wrap: wrap; }.mosaicTile { aspect-ratio: 1.3; }.mosaic .coverTop > span, .mosaic .coverBottom { display: none; }.mosaic .coverTop { font-size: 4.5cqw; }.mosaic .docu img { object-fit: cover; }.mosaic .catchupCards { inset: 33% 3% 22%; }.mosaic .cover { aspect-ratio: auto; }.personalSection, .contactSection { padding-top: 58px; padding-bottom: 58px; }.sheetHeading { margin-bottom: 32px; }.sheetHeading h2 { font-size: 27px; }.sheetHeading > p { font-size: 14px; }.footerLinks { gap: 12px; }.footerLinks > div { gap: 12px; }.footerLinks > span { display: none; }.footerBottom > span:nth-child(2) { display: none; }
+  .container { width: calc(100% - 80px); }.site { --frame-inset: 18px; }.topbarRight { gap: 17px; }.topbar { min-height: 70px; }.identity { padding-top: 45px; }.intro { padding-bottom: 45px; }.bio { font-size: 15px; }.introMeta { gap: 20px; flex-wrap: wrap; }.mosaicTile { aspect-ratio: 1.3; }.mosaic .coverTop > span, .mosaic .coverBottom { display: none; }.mosaic .coverTop { font-size: 4.5cqw; }.mosaic .docu img { object-fit: cover; }.mosaic .catchupCards { inset: 33% 3% 22%; }.mosaic .cover { aspect-ratio: auto; }.personalSection, .contactSection { padding-top: 58px; padding-bottom: 58px; }.sheetHeading { margin-bottom: 32px; }.sheetHeading h2 { font-size: 27px; }.sheetHeading > p { font-size: 14px; }.footerLinks { gap: 12px; }.footerLinks > div { gap: 12px; }.footerLinks > span { display: none; }
 }
 @media (max-width: 480px) {
-  .site { --frame-inset: 12px; }.container { width: calc(100% - 52px); }.topbar { gap: 12px; }.brand { gap: 8px; font-size: 13px; }.topbarRight { gap: 14px; font-size: 11px; }.dimension { font-size: 7px; }.dimension > span:last-child { display: none; }.identity { padding-top: 36px; }.intro { margin-top: 21px; padding-bottom: 35px; }.hello { font-size: 14px; }.intro h1 { font-size: 43px; }.subtitle { font-size: 13px; }.bio { font-size: 14px; line-height: 1.8; margin-top: 24px; }.bio p + p { margin-top: 15px; }.introMeta { display: block; margin-top: 24px; font-size: 8px; }.introMeta > a { margin-top: 13px; }.mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); }.mosaicTile { aspect-ratio: 1.45; }.mosaicTile:last-child { display: none; }.mosaic .coverTop { font-size: 3.8cqw; }.personalSection, .contactSection { padding-top: 42px; padding-bottom: 44px; }.sheetHeading > p { font-size: 13px; line-height: 1.85; }.sheetHeading h2 { font-size: 25px; }.ruleLabel { font-size: 8px; margin-bottom: 16px; }.footerLinks { font-size: 10px; flex-wrap: wrap; }.footerLinks > div { gap: 14px; }.footerMusic { flex-wrap: wrap; font-size: 8px; gap: 10px; }.listening { width: 100%; }.footerMusic > button { margin-left: 0; }.footerBottom { font-size: 7px; gap: 10px; padding-top: 25px; }.dialog { max-height: calc(100dvh - 20px); width: calc(100% - 20px); }.dialogBar { padding-inline: 13px; }.dialogBar > span { font-size: 8px; }.dialogBody { padding: 23px 21px 30px; }.dialogBody h2 { font-size: 27px; }.dialogBody > p { font-size: 13px; }.dialogSubtitle { font-size: 9px; }.dialogHero { aspect-ratio: 1.5; }
+  .site { --frame-inset: 12px; }.container { width: calc(100% - 52px); }.topbar { gap: 12px; }.brand { gap: 8px; font-size: 13px; }.topbarRight { gap: 14px; font-size: 11px; }.dimension { font-size: 7px; }.dimension > span:last-child { display: none; }.identity { padding-top: 36px; }.intro { margin-top: 21px; padding-bottom: 35px; }.hello { font-size: 14px; }.intro h1 { font-size: 43px; }.subtitle { font-size: 13px; }.bio { font-size: 14px; line-height: 1.8; margin-top: 24px; }.bio p + p { margin-top: 15px; }.introMeta { display: block; margin-top: 24px; font-size: 8px; }.introMeta > a { margin-top: 13px; }.mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); }.mosaicTile { aspect-ratio: 1.45; }.mosaicTile:last-child { display: none; }.mosaic .coverTop { font-size: 3.8cqw; }.personalSection, .contactSection { padding-top: 42px; padding-bottom: 44px; }.sheetHeading > p { font-size: 13px; line-height: 1.85; }.sheetHeading h2 { font-size: 25px; }.ruleLabel { font-size: 8px; margin-bottom: 16px; }.footerLinks { font-size: 10px; flex-wrap: wrap; }.footerLinks > div { gap: 14px; }.footerMusic { flex-wrap: wrap; font-size: 8px; gap: 10px; }.listening { width: 100%; }.footerMusic > button { margin-left: 0; }.dialog { max-height: calc(100dvh - 20px); width: calc(100% - 20px); }.dialogBar { padding-inline: 13px; }.dialogBar > span { font-size: 8px; }.dialogBody { padding: 23px 21px 30px; }.dialogBody h2 { font-size: 27px; }.dialogBody > p { font-size: 13px; }.dialogSubtitle { font-size: 9px; }.dialogHero { aspect-ratio: 1.5; }
 }
 @media (hover: none) { .mosaic .coverBottom { display: none; } }
 
@@ -156,12 +154,12 @@
 
 .personalSection { background: radial-gradient(circle, #0a0c1021 .5px, transparent 1px) 0 0 / 10px 10px; border-top: 1px solid #10141c10; margin-top: 72px; padding-block: 72px 0; }.personalSection .sheetHeading { margin-bottom: 15px; }.personalSection .sheetHeading, .personalList { position: relative; z-index: 2; }.personalList { list-style: none; padding: 0; margin: 0; max-width: 720px; font-size: 15px; line-height: 1.8; color: #565b64; }.personalList::before { content: ""; position: absolute; inset: -30px -40px; background: radial-gradient(ellipse at center, #fff 58%, #fff0); z-index: -1; }.personalList li { display: flex; align-items: baseline; gap: 13px; padding-block: 6px; }.personalList li > span:first-child { width: 19px; flex-shrink: 0; text-align: center; font-size: 18px; color: #6f86ab; }.personalList button { text-align: left; color: inherit; background: none; border: 0; padding: 0; font-size: inherit; line-height: inherit; }.personalList button:hover { color: #2e6fff; }
 .contactSection { background-color: #406cf5; padding-block: 72px; }.contactSection::before { background: none; border-top: 1px solid #ffffff36; top: 34px; opacity: 1; }
-.footerLinks { font-size: 13px; padding-top: 32px; }.footerBottom { padding-top: 72px; justify-content: center; text-transform: uppercase; letter-spacing: .1em; font-size: 9px; }.footerBottom > a { display: none; }
+.footerLinks { font-size: 13px; padding-top: 32px; }
 
 @keyframes riseIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 @media (min-width:1500px) { .mosaic { max-width: none; }.mosaicTile { aspect-ratio: 16 / 9; } }
 @media (max-width: 1100px) { .container { width: min(1004px, calc(100% - 56px)); }.site { --frame-inset: 18px; } }
-@media (max-width: 760px) { .site { --frame-inset: 12px; }.container { width: calc(100% - 40px); }.topbar { min-height: 66px; }.dimension { width: calc(100% - 24px); font-size: 8px; height: 20px; }.identity { padding-top: 32px; }.intro h1 { font-size: clamp(30px, 8.5vw, 42px); }.hello, .subtitle { font-size: 15px; }.bio { font-size: 15.5px; line-height: 1.55; }.introMeta { font-size: 12px; }.mosaic { grid-template-columns: repeat(3, minmax(0,1fr)); }.mosaicTile:last-child { display: block; }.sheetHeading { margin-bottom: 32px; }.sheetHeading > p { font-size: 14.5px; }.personalSection { padding-top: 48px; margin-top: 48px; }.personalList { font-size: 14px; }.contactSection { padding-block: 48px; }.footerLinks { font-size: 12px; }.footerBottom { padding-top: 42px; font-size: 8px; } }
+@media (max-width: 760px) { .site { --frame-inset: 12px; }.container { width: calc(100% - 40px); }.topbar { min-height: 66px; }.dimension { width: calc(100% - 24px); font-size: 8px; height: 20px; }.identity { padding-top: 32px; }.intro h1 { font-size: clamp(30px, 8.5vw, 42px); }.hello, .subtitle { font-size: 15px; }.bio { font-size: 15.5px; line-height: 1.55; }.introMeta { font-size: 12px; }.mosaic { grid-template-columns: repeat(3, minmax(0,1fr)); }.mosaicTile:last-child { display: block; }.sheetHeading { margin-bottom: 32px; }.sheetHeading > p { font-size: 14.5px; }.personalSection { padding-top: 48px; margin-top: 48px; }.personalList { font-size: 14px; }.contactSection { padding-block: 48px; }.footerLinks { font-size: 12px; } }
 @media (max-width: 480px) { .intro h1 { font-size: clamp(26px, 8vw, 36px); }.hello, .subtitle { font-size: 13.5px; }.bio { font-size: 14.5px; }.intro { padding-bottom: 48px; }.sheetHeading h2 { font-size: 26px; }.personalList { font-size: 13px; }.personalList li { padding-block: 8px; }.footerLinks > div { gap: 15px; }.footerMusic { font-size: 8px; } }
 @media (prefers-reduced-motion: reduce) { .hello, .intro h1, .subtitle, .bio, .introMeta { animation: none; } }
 
@@ -214,7 +212,7 @@
 .resumeLink svg { display: none; }
 .bio a svg { vertical-align: -2px; margin-right: 1px; }
 @media (max-width: 1000px) { .clock { display: flex; } }
-@media (max-width: 760px) { .clockCity { display: none; } .resumeLink > span, .mailLink > span { display: none; } .resumeLink svg { display: block; } .topbarRight { gap: 14px; } }
+@media (max-width: 760px) { .resumeLink > span, .mailLink > span { display: none; } .resumeLink svg { display: block; } .topbarRight { gap: 14px; } }
 @media (max-width: 480px) { .topbarRight .iconLink { display: none; } .topbarRight { gap: 13px; } }
 
 /* ---- P4: the reel, 16:9 and numbered, with covers that keep moving ---- */
@@ -249,7 +247,7 @@
 
 /* ---- P4: footer ---- */
 .footerLinks .iconLink { display: inline-grid; place-items: center; }
-.footerBottom > span { display: inline-flex; gap: 6px; }
+
 /* Phones: numbers only on the wall, one set of dates on the card, no hover affordance over the frame */
 
 /* ---- P5: one quiet surface ---- */
@@ -264,7 +262,6 @@
 .footerMusic { color: #6b717c; }
 .footerMusic > button:hover { color: #0a0c10; }
 .listening a { color: #0a0c10; }
-.footerBottom { color: #8a909a; }
 
 /* ---- P6: header, frame, reel and headings to the reference's measure ---- */
 .sheetMain { position: relative; z-index: 5; }
@@ -274,30 +271,24 @@
 .brand { display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; letter-spacing: -.03em; color: #565b64; transition: color .12s; }
 .brand strong { font-weight: 700; }
 .brand:hover { color: #0a0c10; }
-.brandMark { display: block; width: 14px; height: 14px; border-radius: 4px; background: #0a0c10; transition: transform .35s cubic-bezier(.2,.7,.2,1), border-radius .35s cubic-bezier(.2,.7,.2,1); }
-.brand:hover .brandMark { transform: rotate(45deg); border-radius: 3px; }
-.topbarRight { gap: 24px; font-size: 13.5px; }
+.brand:hover .topbarRight { gap: 24px; font-size: 13.5px; }
 .topbarRight > a { display: inline-flex; align-items: center; gap: 6px; color: #565b64; transition: color .12s; }
 .topbarRight > a:hover { color: #0a0c10; }
 .topbarRight .iconLink { color: #565b64; }
 .topbarRight .iconLink:hover { color: #0a0c10; }
 .clock { display: inline-flex; align-items: center; gap: 7px; margin-right: -8px; padding-right: 16px; border-right: 1px solid rgba(16,20,28,.1); font: 11.5px/1.62 var(--font-mono), monospace; color: #8b909a; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.clockIcon { flex-shrink: 0; }
-.clockText { margin-left: -2px; }
 .clockTime { min-width: 0; opacity: 0; transition: opacity .3s ease; }
 .clockTime[data-ready] { opacity: 1; }
 @media (max-width: 760px) {
   .topbar { padding: 24px 0; }
   .clock { display: inline-flex; }
-  .clockIcon { display: block; }
-  .clockCity { display: inline; }
   .topbarRight { gap: 24px; }
   .topbarRight .iconLink { display: inline-flex; }
   .resumeLink > span, .mailLink > span { display: none; }
   .resumeLink svg { display: block; }
   .container, .dimension { width: calc(100% - 48px); }
 }
-@media (max-width: 430px) { .clockCity { display: none; } .linkedinLink { display: none !important; } .topbarRight { gap: 20px; } }
+@media (max-width: 430px) { .linkedinLink { display: none !important; } .topbarRight { gap: 20px; } }
 
 /* The sheet frame: inner and outer rails (graphite), a scale on the left rail, crop marks */
 .frame { position: fixed; inset: 0; z-index: 4; pointer-events: none; }
@@ -392,5 +383,36 @@
 .bio .storyLink:hover { border-color: var(--blue); color: var(--blue); }
 /* The places map stands alone, centred on the column */
 .mapCenter { display: flex; justify-content: center; margin-block: 24px 48px; }
-.mapCenter > * { width: min(540px, 100%); }
+.mapCenter > * { width: min(720px, 100%); }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* ---- P7: Sahas's edits ---- */
+/* The name in Ndot's dot matrix; a touch larger so the dots read as letters. */
+.brandName { font-family: var(--font-dot), ui-monospace, monospace; font-size: 16px; font-weight: 400; letter-spacing: .02em; line-height: 1; color: #0a0c10; }
+/* The reel sits on the column like everything else: three across, two on a phone. */
+@media (max-width: 900px) { .mosaic { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 620px) { .mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mosaicTile:last-child { grid-column: 1 / -1; } }
+
+/* The fortune cookie: an easter egg resting in the open space beside the intro; under the intro on narrow screens. */
+.identity > [data-plot-column] { position: relative; }
+.cookieSpot { position: absolute; z-index: 4; top: 112px; right: 8px; }
+@media (max-width: 1099px) { .cookieSpot { position: relative; top: auto; right: auto; margin: -16px 0 36px; } }
+
+/* ---- P8: one rhythm. Every section gets the same room either side of a pencil datum line on its top edge, and
+   everything, the lines and the pinboard ground included, keeps to the column. ---- */
+.site { --pad: 88px; --column: min(1004px, calc(100% - 56px)); }
+@media (max-width: 900px) { .site { --pad: 72px; } }
+@media (max-width: 760px) { .site { --column: calc(100% - 40px); } }
+@media (max-width: 620px) { .site { --pad: 56px; } }
+.identity { padding-bottom: var(--pad); }
+.personalSection, .contactSection { margin-top: 0; padding-block: var(--pad); }
+.contactSection { padding-bottom: calc(var(--pad) / 2); }
+.personalSection::before, .contactSection::before { top: 0; width: var(--column); }
+.mapCenter { margin-block: 0 var(--pad); }
+.personalSection { background: none; }
+.personalSection > .container::before {
+  content: ""; position: absolute; inset: calc(var(--pad) * -.5) 0; pointer-events: none;
+  background: radial-gradient(circle, rgba(10,12,16,.13) .5px, transparent 1px) 0 0 / 10px 10px;
+  -webkit-mask: linear-gradient(transparent, #000 10%, #000 90%, transparent);
+  mask: linear-gradient(transparent, #000 10%, #000 90%, transparent);
+}

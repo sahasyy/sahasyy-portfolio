@@ -1,0 +1,40 @@
+/*
+ * The seal under the visitor stub. Every band is its own composited layer: it sits at a depth (--d, px of travel per
+ * half-paper of lean) and turns a few degrees (--spin) against the tilt that Stub.tsx writes onto `.stub` (--gx, --gy,
+ * --tilt). A spotlight follows the lean, and the whole seal draws itself in once the stub arrives on screen.
+ */
+.stamp {
+  position: absolute; z-index: -2; pointer-events: none;
+  left: calc(50% - 360px); top: calc(var(--lead) + 146px - 360px); width: 720px; height: 720px;
+  opacity: calc(.2 + .3 * var(--tilt));
+  transform: scale(calc(1 + .04 * var(--tilt)));
+  -webkit-mask: radial-gradient(circle 360px at calc(50% + var(--gx) * 150px) calc(50% + var(--gy) * 150px), #000 34%, rgba(0, 0, 0, .45) 68%, transparent);
+  mask: radial-gradient(circle 360px at calc(50% + var(--gx) * 150px) calc(50% + var(--gy) * 150px), #000 34%, rgba(0, 0, 0, .45) 68%, transparent);
+}
+.layer {
+  position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; will-change: transform;
+  transform: translate3d(calc(var(--gx) * var(--d) * -1px), calc(var(--gy) * var(--d) * -1px), 0) rotate(calc(var(--gx) * var(--spin) * 1deg));
+}
+/* The micro-type ring keeps turning slowly on its own; `rotate` composes with the lean in `transform`. */
+.turning { animation: turn 240s linear infinite; }
+
+.draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 2.2s cubic-bezier(.3, .6, .3, 1) var(--delay) forwards; }
+.ink { animation: inkIn .9s ease calc(var(--delay) + .7s) both; }
+.micro { font-family: var(--font-mono), ui-monospace, monospace; letter-spacing: .2em; animation: inkIn 1.2s ease calc(var(--delay) + .9s) both; }
+.monogram { font-family: var(--font-dot), ui-monospace, monospace; }
+.est { font-family: var(--font-mono), ui-monospace, monospace; letter-spacing: .3em; }
+.pointer { transform-box: view-box; transform-origin: 360px 360px; animation: inkIn .6s ease 2.4s both; }
+
+/* Hold the drawing until the stub is actually on screen. */
+:global([data-entrance="pending"]) > .stamp * { animation-play-state: paused; }
+
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes inkIn { from { opacity: 0; } }
+@keyframes turn { to { rotate: 360deg; } }
+
+@media (hover: none) and (pointer: coarse) { .stamp { opacity: calc(.3 + .5 * var(--tilt)); } }
+@media (prefers-reduced-motion: reduce) {
+  .draw { stroke-dashoffset: 0; animation: none; }
+  .ink, .micro, .pointer, .turning { animation: none; }
+}
+@media print { .stamp { display: none; } }
