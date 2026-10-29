@@ -10,7 +10,6 @@ import MeasurementOverlay from "./MeasurementOverlay";
 import { PencilFilters } from "./SheetChrome";
 import { Icon } from "./Icons";
 import Keepsake from "./Stub";
-import FortuneCookie from "./FortuneCookie";
 
 function ExternalLink({ href, children, className, plot }: { href: string; children: ReactNode; className?: string; plot?: string }) {
   return <a className={className} data-plot={plot} href={href} target="_blank" rel="noopener noreferrer">{children}<Icon /></a>;
@@ -287,7 +286,6 @@ export default function Portfolio() {
             </div>
             <div className={s.introMeta} data-plot="note">Updated October 2026</div>
           </div>
-          <div className={s.cookieSpot}><FortuneCookie /></div>
         </div>
         <WorkMosaic onOpen={setDetail} />
       </section>

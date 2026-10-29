@@ -393,11 +393,6 @@
 @media (max-width: 900px) { .mosaic { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 620px) { .mosaic { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mosaicTile:last-child { grid-column: 1 / -1; } }
 
-/* The fortune cookie: an easter egg resting in the open space beside the intro; under the intro on narrow screens. */
-.identity > [data-plot-column] { position: relative; }
-.cookieSpot { position: absolute; z-index: 4; top: 112px; right: 8px; }
-@media (max-width: 1099px) { .cookieSpot { position: relative; top: auto; right: auto; margin: -16px 0 36px; } }
-
 /* ---- P8: one rhythm. Every section gets the same room either side of a pencil datum line on its top edge, and
    everything, the lines and the pinboard ground included, keeps to the column. ---- */
 .site { --pad: 88px; --column: min(1004px, calc(100% - 56px)); }
