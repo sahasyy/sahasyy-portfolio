@@ -73,13 +73,12 @@ export type Project = Detail & {
   category: "Research" | "Applied AI" | "Accessibility";
   award: string;
   tech: string;
-  cover: string;
 };
 
 export const projects: Project[] = [
   {
     id: "neurovision", title: "NeuroVision", subtitle: "A better way to read the brain",
-    category: "Research", award: "1st place / Best research", tech: "Python / PyTorch / EEGNet", cover: "neuro",
+    category: "Research", award: "1st place / Best research", tech: "Python / PyTorch / EEGNet",
     image: "/research2-modal.jpg",
     description: "A hybrid CNN-GNN pipeline for EEG classification and brain-computer interfaces.",
     paragraphs: ["I led a five-person team developing a hybrid model that combines Graph Convolutional Networks and compact CNNs to analyze EEG signals for seizure detection and motor imagery.", "We raised PhysioNet classification accuracy from 65% to 75% while reducing parameters by 40%. With mentorship from Dr. Jiahui Guo, we delivered reproducible notebooks and a pipeline since adopted by six other research teams."],
@@ -87,7 +86,7 @@ export const projects: Project[] = [
   },
   {
     id: "doculabubu", title: "Doculabubu", subtitle: "Your doctor said it. Now find it.",
-    category: "Applied AI", award: "1st healthcare / 1st video", tech: "TwelveLabs / Gemini / Flask", cover: "docu",
+    category: "Applied AI", award: "1st healthcare / 1st video", tech: "TwelveLabs / Gemini / Flask",
     image: "/doculabubu-banner-modal.jpg",
     description: "Ask a question about your telehealth visit. Get the exact video moment, not a guess.",
     paragraphs: ["Doculabubu helps patients remember their doctor visits through voice queries and semantic video search. A question returns a captioned, 12-20 second clip of the relevant part of the appointment.", "Built with TwelveLabs Pegasus and Marengo, the Zoom API, Gemini, and Google Cloud TTS. A gamified teach-back mode reinforces understanding. After winning the healthcare and video tracks at HackRice, we were invited to demo at the TwelveLabs Multimodal Seminar."],
@@ -96,7 +95,7 @@ export const projects: Project[] = [
   },
   {
     id: "catchup", title: "CatchUp", subtitle: "Get more out of college",
-    category: "Applied AI", award: "Best pitch / 3rd overall", tech: "Flask / GPT-4 / RAG", cover: "catchup",
+    category: "Applied AI", award: "Best pitch / 3rd overall", tech: "Flask / GPT-4 / RAG",
     image: "/catchup1-modal.jpg",
     description: "Personalized classes, clubs, labs, and professors. The full college experience.",
     paragraphs: ["Too many students leave college with just the degree and miss everything around it. CatchUp turns a transcript and a few goals into recommendations for classes, clubs, research labs, and professors.", "We used Tesseract OCR, LangChain, GPT-4, and five campus data sources, including the UTD Nebula API. The Professor Playground compares GPA trends, sentiment, and schedules. Built at HackAI, where it won Best Pitch, third overall, and the Nebula track."],
@@ -105,7 +104,7 @@ export const projects: Project[] = [
   },
   {
     id: "earth2echo", title: "Earth2Echo", subtitle: "What does the universe sound like?",
-    category: "Applied AI", award: "Best use of Gemini", tech: "Gemini 2.5 / Lyria / Python", cover: "echo",
+    category: "Applied AI", award: "Best use of Gemini", tech: "Gemini 2.5 / Lyria / Python",
     image: "/e2e-banner-modal.jpg",
     description: "Turning live celestial and visual data into evolving, controllable soundscapes.",
     paragraphs: ["Earth2Echo gives creators, musicians, and filmmakers a way to turn live celestial or visual data into sound. Gemini 2.5 interprets the input and Lyria generates an evolving soundscape.", "After winning Best Use of Gemini at HackTX, we demoed the app to the Google DeepMind team. Astronomy, generative AI, and creative tools in one of the most fun projects I've built."],
@@ -114,7 +113,7 @@ export const projects: Project[] = [
   },
   {
     id: "securecheck", title: "SecureCheck", subtitle: "A second look before you trust",
-    category: "Applied AI", award: "1st / Goldman Sachs track", tech: "TensorFlow / Flask / DNN", cover: "secure",
+    category: "Applied AI", award: "1st / Goldman Sachs track", tech: "TensorFlow / Flask / DNN",
     image: "/secure1-modal.jpg",
     description: "Fraud detection and scam education designed to help people make safer decisions.",
     paragraphs: ["SecureCheck combines a credit-card fraud model with interactive scam education and audio/text analysis of suspicious calls.", "The model reached 96% validation accuracy. We built the project at HackUNT in November 2024 and won the Goldman Sachs track."],
@@ -123,7 +122,7 @@ export const projects: Project[] = [
   },
   {
     id: "fox", title: "WhatDoesDaFoxSay", subtitle: "A little help finding your words",
-    category: "Accessibility", award: "Best use of Auth0", tech: "ElevenLabs / Gemini / MediaPipe", cover: "fox",
+    category: "Accessibility", award: "Best use of Auth0", tech: "ElevenLabs / Gemini / MediaPipe",
     image: "/fox-banner.png",
     description: "An adaptive reading companion for children with dyslexia.",
     paragraphs: ["A reading companion that uses speech, gaze, and emotion analysis to adapt to how a child is doing. Focus can move from a whole paragraph to a sentence or a single word.", "ElevenLabs, Gemini, and MediaPipe power the experience, while Auth0 secures family accounts. A parent-facing Fox Mode helps families stay involved."],
@@ -132,14 +131,14 @@ export const projects: Project[] = [
   },
   {
     id: "parkguard", title: "ParkGuard", subtitle: "Access is not optional",
-    category: "Accessibility", award: "1st / ParkHub track", tech: "YOLOv11 / PyTorch / OpenCV", cover: "park",
+    category: "Accessibility", award: "1st / ParkHub track", tech: "YOLOv11 / PyTorch / OpenCV",
     image: "/parkguard-modal.jpg",
     description: "Real-time computer vision for identifying accessible-parking violations.",
     paragraphs: ["ParkGuard detects accessibility symbols, license plates, and window decals to help identify parking violations in real time.", "We trained on a custom dataset, with inference reaching 300 fps at about 3 ms per frame. The project won the ParkHub track at HackSMU."], links: [{ label: "GitHub", href: "https://github.com/sudocanttype/hacksmu2025" }],
   },
   {
     id: "fingertip", title: "Fingertip Fluency", subtitle: "Language, beyond sound",
-    category: "Research", award: "1st place / Best research", tech: "Conformer / ASL / Machine learning", cover: "fingers",
+    category: "Research", award: "1st place / Best research", tech: "Conformer / ASL / Machine learning",
     image: "/fingertip-modal.jpg",
     description: "Conformer-based ASL-to-text translation for more accessible communication.",
     paragraphs: ["Fingertip Fluency explores how Conformer models can translate American Sign Language into text, working toward more accessible communication for Deaf and hard-of-hearing people.", "The project received first place for Best Research at the ACM Research Symposium."], links: [],
