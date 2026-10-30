@@ -231,10 +231,9 @@
 
 .topbarRight .iconLink { display: inline-grid; place-items: center; color: #3b4048; }
 .topbarRight .iconLink:hover { color: var(--blue); }
-.resumeLink svg { display: none; }
 .bio a svg { vertical-align: -2px; margin-right: 1px; }
 @media (max-width: 1000px) { .clock { display: flex; } }
-@media (max-width: 760px) { .resumeLink > span, .mailLink > span { display: none; } .resumeLink svg { display: block; } .topbarRight { gap: 14px; } }
+@media (max-width: 760px) { .mailLink > span { display: none; } .topbarRight { gap: 14px; } }
 @media (max-width: 480px) { .topbarRight .iconLink { display: none; } .topbarRight { gap: 13px; } }
 
 /* ---- P4: the reel, 16:9 and numbered, with covers that keep moving ---- */
@@ -315,8 +314,7 @@
   .clock { display: inline-flex; }
   .topbarRight { gap: 24px; }
   .topbarRight .iconLink { display: inline-flex; }
-  .resumeLink > span, .mailLink > span { display: none; }
-  .resumeLink svg { display: block; }
+  .mailLink > span { display: none; }
   .container, .dimension { width: calc(100% - 48px); }
 }
 @media (max-width: 430px) { .linkedinLink { display: none !important; } .topbarRight { gap: 20px; } }

@@ -244,7 +244,6 @@ function SheetShell({ children }: { children: ReactNode }) {
       <a href="#identity" data-plot="nav" className={s.brand} aria-label="Sahas Sharma, back to top"><strong className={s.brandName}>Sahas</strong></a>
       <div className={s.topbarRight}>
         <DallasClock />
-        <a data-plot="nav" className={s.resumeLink} href="/resume.pdf" target="_blank" rel="noopener noreferrer"><Icon name="resume" size={15} /><span>Résumé</span></a>
         <a data-plot="nav" className={s.mailLink} href={`mailto:${email}`}><Icon name="mail" size={15} /><span>Email</span></a>
         <a data-plot="nav" className={s.iconLink} href={github} target="_blank" rel="noopener noreferrer" aria-label="GitHub"><Icon name="github" size={15} /></a>
         <a data-plot="nav" className={`${s.iconLink} ${s.linkedinLink}`} href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={15} /></a>
