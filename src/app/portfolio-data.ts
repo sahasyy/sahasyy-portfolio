@@ -145,6 +145,18 @@ export const projects: Project[] = [
   },
 ];
 
+/** The nine pieces on the table, in the order they are dealt. */
+export const pieces: Detail[] = [projects[2], projects[0], projects[3], projects[1], experiences[3], projects[4], projects[5], projects[6], experiences[4]];
+
+export type Collection = { id: string; title: string; line: string; pieces: string[] };
+
+/** Three collections of three, sorted by who the work is for. Each line is lifted from one of its covers. */
+export const collections: Collection[] = [
+  { id: "students", title: "Students", line: "A little direction goes a long way.", pieces: ["catchup", "acm", "sola"] },
+  { id: "access", title: "Access", line: "Access is not optional.", pieces: ["doculabubu", "fox", "parkguard"] },
+  { id: "signal", title: "Signal", line: "Finding meaning in the signal.", pieces: ["neurovision", "earth2echo", "securecheck"] },
+];
+
 export const interests: Detail[] = [
   {
     id: "art", title: "Making things, without a screen", subtitle: "Sketchbooks and small observations",

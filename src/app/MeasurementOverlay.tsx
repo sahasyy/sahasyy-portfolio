@@ -12,7 +12,7 @@ const INK = .55;
 const FADE_IN = 130;
 const FADE_OUT = 190;
 const TARGETS = 'a,button,input,select,textarea,[role="button"]';
-const EXCLUDED = '[data-blueprint],dialog,[data-timeline],[data-agentation-portal]';
+const EXCLUDED = '[data-blueprint],dialog,[data-timeline],[data-agentation-portal],[data-unmeasured],[inert]';
 
 /** Smooth value noise in ±1: hashed lattice values every 7px, eased between with smoothstep. */
 function wobble(distance: number, seed: number) {

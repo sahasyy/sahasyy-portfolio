@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { experiences, interests, projects, type Detail } from "./portfolio-data";
+import { experiences, interests, type Detail } from "./portfolio-data";
 import s from "./portfolio.module.css";
 import { GeoLabel, PhotoWall, PlacesMap } from "./DraftingDetails";
 import BlueprintIntro from "./BlueprintIntro";
@@ -10,6 +10,7 @@ import MeasurementOverlay from "./MeasurementOverlay";
 import { PencilFilters } from "./SheetChrome";
 import { Icon } from "./Icons";
 import Keepsake from "./Stub";
+import WorkTable, { type WorkTableHandle } from "./WorkTable";
 
 function ExternalLink({ href, children, className, plot }: { href: string; children: ReactNode; className?: string; plot?: string }) {
   return <a className={className} data-plot={plot} href={href} target="_blank" rel="noopener noreferrer">{children}<Icon /></a>;
@@ -36,88 +37,6 @@ function DallasClock() {
   return <span className={s.clock} data-plot="note">
     <span className={s.clockTime} data-ready={time ? "" : undefined}>{time ?? "00:00 CDT"}</span>
   </span>;
-}
-
-/** Every cover is drawn here in type and CSS, so the reel has no pictures to wait for, and each piece gets a composition of its own. */
-function Cover({ item }: { item: Detail }) {
-  return <div className={`${s.cover} ${s[item.id]}`} aria-hidden="true">
-    {item.id === "catchup" && <>
-      <span className={s.coverTop}>CatchUp <span>Made for students</span></span>
-      <div className={s.catchupCards}><span>your next<br /><strong>class.</strong></span><span>your next<br /><strong>lab.</strong></span><span>your next<br /><strong>people.</strong></span></div>
-      <span className={s.coverBottom}>A little direction goes a long way.<Icon /></span>
-    </>}
-    {item.id === "neurovision" && <>
-      <div className={s.coverTop}>NeuroVision <span>EEG / 01</span></div>
-      <svg className={s.waveform} viewBox="0 0 500 180" fill="none">
-        {Array.from({ length: 5 }, (_, row) => <path key={row} d={Array.from({ length: 140 }, (_, i) => `${i ? "L" : "M"}${(i * 3.6).toFixed(2)},${(26 + row * 31 + Math.sin(i * .6 + row) * 8 + Math.sin(i * .18) * Math.sin(i * 1.1) * 14).toFixed(2)}`).join(" ")} stroke="currentColor" strokeWidth="1.15" />)}
-      </svg>
-      <div className={s.coverBottom}>Finding meaning in the signal.<span>CNN + GNN</span></div>
-    </>}
-    {item.id === "earth2echo" && <>
-      <span className={s.coverTop}>Earth2Echo<span>Sound from space</span></span>
-      <div className={s.echoOrb}>{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ "--i": i } as CSSProperties} />)}</div>
-      <span className={s.coverBottom}>The universe, in a different frequency.<span>♪</span></span>
-    </>}
-    {item.id === "doculabubu" && <>
-      <span className={s.coverTop}>Doculabubu<span>Telehealth, searchable</span></span>
-      <p className={s.docuAsk}>What did my doctor say about the dosage?</p>
-      <div className={s.docuClip}><span>03:42</span><i /><span>14 s clip</span></div>
-    </>}
-    {item.id === "acm" && <>
-      <div className={s.acmDots}>{Array.from({ length: 84 }, (_, i) => <i key={i} />)}</div>
-      <span className={s.acmMeta}>Research Director<span>80+ researchers</span></span>
-      <span className={s.acmMark}>acm<br /><em>research.</em></span>
-    </>}
-    {item.id === "securecheck" && <>
-      <span className={s.coverTop}>SecureCheck<span>Trust, verified.</span></span>
-      <div className={s.secureCheck}><svg viewBox="0 0 100 110"><path d="M50 6 89 22v31c0 25-20 41-39 51C31 94 11 78 11 53V22Z" fill="none" stroke="currentColor" strokeWidth="1.5" /><path d="m31 53 14 14 27-29" fill="none" stroke="currentColor" strokeWidth="5" /></svg><span>A second look.<br />A safer decision.</span></div>
-      <span className={s.coverBottom}>Fraud detection / TensorFlow<span>01 / Security</span></span>
-    </>}
-    {item.id === "fox" && <>
-      <span className={s.coverTop}>WhatDoesDaFoxSay<span>Reading companion</span></span>
-      <div className={s.foxPage}><i /><i /><p>{["What", "does", "the", "fox", "say?"].map((word, i) => <span key={word} style={{ "--w": i } as CSSProperties}>{word}</span>)}</p><i /><i /></div>
-      <span className={s.coverBottom}>A little help finding your words.<span>Word by word</span></span>
-    </>}
-    {item.id === "parkguard" && <>
-      <div className={s.parkingGrid}><span /><span /><span /><span /></div>
-      <span className={s.parkLabel}>ParkGuard</span><span className={s.detectionBox}>Accessible parking <span>✓</span></span>
-      <span className={s.coverBottom}>Access is not optional.<span>YOLOv11</span></span>
-    </>}
-    {item.id === "sola" && <>
-      <span className={s.solaMark}>sola</span>
-      <div className={s.solaSun} />
-      <span className={s.coverBottom}>Your next research opportunity.<span>1,000+ labs, clubs and grants</span></span>
-    </>}
-  </div>;
-}
-
-/** Nine 16:9 cells, one piece of work each. Covers move gently while the reel is on screen. */
-function WorkMosaic({ onOpen }: { onOpen: (detail: Detail) => void }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node) return;
-    const timers: number[] = [];
-    const play = new IntersectionObserver(([entry]) => { node.dataset.playing = String(entry.isIntersecting); }, { threshold: .1 });
-    play.observe(node);
-    // Each cell holds its number on a loading card until it nears the screen, then the covers crossfade in order.
-    const load = new IntersectionObserver((entries) => entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      load.unobserve(entry.target);
-      const tile = entry.target as HTMLElement;
-      timers.push(window.setTimeout(() => { tile.dataset.ready = ""; }, 120 + Number(tile.dataset.tile) * 70));
-    }), { rootMargin: "100% 0px" });
-    node.querySelectorAll("[data-tile]").forEach((tile) => load.observe(tile));
-    return () => { play.disconnect(); load.disconnect(); timers.forEach(window.clearTimeout); };
-  }, []);
-  return <div ref={ref} className={`${s.container} ${s.mosaic}`} aria-label="A selection of my work">
-    {[projects[2], projects[0], projects[3], projects[1], experiences[3], projects[4], projects[5], projects[6], experiences[4]].map((item, index) =>
-      <button key={item.id} type="button" onClick={() => onOpen(item)} data-plot="media" data-tile={index} className={s.mosaicTile} aria-label={`${item.title}: ${item.description}`}>
-        <Cover item={item} />
-        <span className={s.shotLoad} aria-hidden="true"><b>{String(index + 1).padStart(2, "0")}</b></span>
-      </button>,
-    )}
-  </div>;
 }
 
 function DetailDialog({ detail, onClose }: { detail: Detail; onClose: () => void }) {
@@ -282,8 +201,9 @@ function ContactSheet() {
 
 export default function Portfolio() {
   const [detail, setDetail] = useState<Detail | null>(null);
-  // With the changelog gone, the names in the bio are where each chapter's story opens.
-  const story = (id: string, label: string) => <button type="button" className={s.storyLink} onClick={() => setDetail(experiences.find((item) => item.id === id)!)}>{label}</button>;
+  const table = useRef<WorkTableHandle>(null);
+  // The names in the bio open each chapter's story on the table, where the rest of the work is told.
+  const story = (id: string, label: string) => <button type="button" className={s.storyLink} onClick={() => table.current?.open(experiences.find((item) => item.id === id)!)}>{label}</button>;
   return <SheetShell>
     <main id="main" className={s.sheetMain}>
       <section id="identity" className={s.identity} aria-labelledby="identity-title">
@@ -300,7 +220,7 @@ export default function Portfolio() {
             <div className={s.introMeta} data-plot="note">Updated October 2026</div>
           </div>
         </div>
-        <WorkMosaic onOpen={setDetail} />
+        <div className={`${s.container} ${s.work}`}><WorkTable ref={table} /></div>
       </section>
       <section id="outside" className={s.personalSection} aria-labelledby="outside-heading">
         <div className={s.container}>
