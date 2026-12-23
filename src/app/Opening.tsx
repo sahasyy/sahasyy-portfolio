@@ -98,9 +98,11 @@ function Stage({ onOver }: { onOver: () => void }) {
     };
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      // Time only passes while it can be seen. Once there is something to hear, the picture keeps to that.
-      const passed = Math.max(0, Math.min((now - last) / 1000, .05)), heard = sound.heard; last = now; clock += passed;
-      if (heard !== null) { const behind = heard - clock; clock += Math.abs(behind) > .2 ? Math.max(0, behind) : behind * .12; }
+      // Time only passes while it can be seen. Once there is something to hear, the picture keeps to that: it hurries when it
+      // is behind, and when it is ahead it slows down until the music is there too, but never stops or runs back.
+      // Music that comes in much too late is taken up from where the picture is instead.
+      const passed = Math.max(0, Math.min((now - last) / 1000, .05)), heard = sound.heard(); last = now; clock += passed;
+      if (heard !== null) { const behind = heard - clock; if (behind < -2) sound.again(); else clock += behind > .2 ? behind : Math.max(behind * .12, -.6 * passed); }
       turn += passed * (2.1 + .7 * smooth(CUE.gather, CUE.wind, clock) + 4 * smooth(CUE.wind, CUE.drop, clock) * (1 - smooth(CUE.drop, CUE.drop + .5, clock)));
       while (next < STEPS.length && clock >= STEPS[next][1]) dialog.dataset.step = STEPS[next++][0];
       for (const line of dialog.querySelectorAll<HTMLElement>("[data-at]:not([data-on])")) if (clock >= Number(line.dataset.at) - LEAD) line.dataset.on = "";
