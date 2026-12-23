@@ -69,13 +69,49 @@ export const experiences: Experience[] = [
   },
 ];
 
-export type Project = Detail & {
+export type Project = Omit<Detail, "image"> & {
   category: "Research" | "Applied AI" | "Accessibility";
+  image?: string;
   award: string;
   tech: string;
 };
 
 export const projects: Project[] = [
+  {
+    id: "familiar", title: "Familiar", subtitle: "Say hello first",
+    category: "Accessibility", award: "HackTX 2026", tech: "SwiftUI / Ray-Ban Meta / Apple Vision / ONNX Runtime / Muse Spark / ElevenLabs",
+    description: "Smart glasses that quietly tell you when a friend is walking up.",
+    paragraphs: ["Familiar pairs Ray-Ban Meta glasses with a voice companion for people who are blind or have low vision. It recognizes friends who have agreed to be enrolled, answers questions about what is nearby, and remembers people you meet. The hardest part was teaching it when to stay quiet.", "Recognition runs on the phone, and faces are blurred before any picture leaves it for scene analysis."],
+    links: [{ label: "GitHub", href: "https://github.com/balebbae/hacktx-2026" }, { label: "Devpost", href: "https://devpost.com/software/youcanseeeverything" }],
+  },
+  {
+    id: "aide", title: "aide", subtitle: "Independence at the speed you used to have",
+    category: "Accessibility", award: "3rd overall / Persona challenge", tech: "Next.js / React Native / FastAPI / PostgreSQL / ElevenLabs",
+    description: "A companion app that helps people with ALS keep running their own lives.",
+    paragraphs: ["ALS takes speech and movement a little at a time, and most software assumes you still have both. aide changes with the person: buttons grow and spread out, type scales up, and one mode works by eye gaze alone. An agent handles forms, calls, refills, and appeals, with every action tied to a verified identity.", "A weekly voice check-in measures speech against the person's own baseline and builds a voice bank, so their voice can be recreated if they lose it. Built at HackRice 16, where it took third place and the Persona challenge."],
+    links: [{ label: "GitHub", href: "https://github.com/anishalle/hackrice26" }, { label: "Devpost", href: "https://devpost.com/software/aide-194x2p" }],
+  },
+  {
+    id: "vibecloud", title: "Vibe Cloud", subtitle: "From whiteboard to infrastructure",
+    category: "Applied AI", award: "Best use of AWS", tech: "Next.js / Fastify / AWS CDK / Gemini / Yjs",
+    description: "Sketch a cloud system together and turn it into a real AWS architecture.",
+    paragraphs: ["Designing a cloud system usually means a whiteboard, a diagram tool, a chat thread, and a handoff. Vibe Cloud puts it in one shared room: a team sketches together live, votes when it's ready, and the sketch becomes a structured AWS diagram.", "An architect chat gives feedback as the design moves toward something you can deploy. It won Best Use of AWS at Hook 'Em Hacks."],
+    links: [{ label: "GitHub", href: "https://github.com/anishalle/hookemhacks26" }, { label: "Devpost", href: "https://devpost.com/software/vibe-cloud" }],
+  },
+  {
+    id: "superpumped", title: "Superpumped", subtitle: "The possibility in every drop",
+    category: "Applied AI", award: "Grundfos track", tech: "YOLO / Next.js / Flask / Overture Maps / ElevenLabs / Twilio",
+    description: "Finding the buildings where rooftop rainwater is worth collecting.",
+    paragraphs: ["Superpumped scans satellite images for buildings with cooling towers and large roofs, then scores each one on rainfall, water rates, fees, and payback. A voice agent calls to confirm interest, so sales reps only follow real leads.", "We trained the detector on more than 2,000 labeled satellite images and reached 87% precision on cooling towers. It won the Grundfos track at HackSMU VII."],
+    links: [{ label: "GitHub", href: "https://github.com/anishalle/hacksmu26" }, { label: "Devpost", href: "https://devpost.com/software/superpumped" }],
+  },
+  {
+    id: "cortex", title: "Cortex", subtitle: "See where each choice leads",
+    category: "Applied AI", award: "Nebula Labs track", tech: "Python / Q-learning / Flask / MongoDB / Gemini / TypeScript",
+    description: "A branching map from where you are in college to where you want to work.",
+    paragraphs: ["Most students choose classes and clubs without knowing where they lead. Cortex takes a goal, a timeline, and what you've already done, and draws a tree of paths toward it, each step backed by where alumni ended up.", "Paths come from a Q-learning model over a graph of student organizations and alumni careers, and the tree redraws as your plans change. It won the Nebula Labs track at HackAI 2026."],
+    links: [{ label: "GitHub", href: "https://github.com/Blizzyboii/hackai26" }, { label: "Devpost", href: "https://devpost.com/software/pathfinder-mdnre9" }],
+  },
   {
     id: "neurovision", title: "NeuroVision", subtitle: "A better way to read the brain",
     category: "Research", award: "1st place / Best research", tech: "Python / PyTorch / EEGNet",
@@ -143,10 +179,32 @@ export const projects: Project[] = [
     description: "Conformer-based ASL-to-text translation for more accessible communication.",
     paragraphs: ["Fingertip Fluency explores how Conformer models can translate American Sign Language into text, working toward more accessible communication for Deaf and hard-of-hearing people.", "The project received first place for Best Research at the ACM Research Symposium."], links: [],
   },
+  {
+    id: "clearway", title: "ClearWay", subtitle: "Smarter access to money",
+    category: "Applied AI", award: "HackUTD 2024", tech: "React / Python / PyTorch / SQLite / Auth0",
+    description: "Simpler banking for people whom banks tend to miss.",
+    paragraphs: ["Millions of households struggle to use a bank because of thin credit history, distance, or paperwork. ClearWay gives them a plain dashboard for transactions, checks, and investing, and gives bank staff check validation and fraud detection on the other side."],
+    links: [{ label: "GitHub", href: "https://github.com/sudocanttype/HACKUTD2024" }, { label: "Devpost", href: "https://devpost.com/software/clearway" }],
+  },
+  {
+    id: "signquest", title: "SignQuest", subtitle: "Learn to sign by playing",
+    category: "Accessibility", award: "HackTX 2024", tech: "TensorFlow / OpenCV / Flask / JavaScript",
+    description: "Games that teach children American Sign Language, with a camera that checks each sign.",
+    paragraphs: ["SignQuest watches a child sign through the camera and answers straight away, with games and rewards to keep them practicing. Parents and teachers can follow progress and set the level."],
+    links: [{ label: "GitHub", href: "https://github.com/TheKillerKetchup/HackTX2024" }, { label: "Devpost", href: "https://devpost.com/software/signquest" }],
+  },
+  {
+    id: "medicove", title: "MediCove", subtitle: "A first answer, quickly",
+    category: "Applied AI", award: "Axxess Hackathon 2024", tech: "JavaScript / Node.js / GPT-3 / AWS",
+    description: "Describe your symptoms and see what they might be.",
+    paragraphs: ["MediCove takes a list of symptoms and explains the likely causes and common treatments. I designed the app in Figma and built its front end."],
+    links: [{ label: "GitHub", href: "https://github.com/SahanYW/2024-Axxess-Hackathon" }, { label: "Devpost", href: "https://devpost.com/software/medicove" }],
+  },
 ];
 
 /** The nine pieces on the table, in the order they are dealt. */
-export const pieces: Detail[] = [projects[2], projects[0], projects[3], projects[1], experiences[3], projects[4], projects[5], projects[6], experiences[4]];
+const piece = (id: string) => [...projects, ...experiences].find((item) => item.id === id) as Detail;
+export const pieces: Detail[] = ["catchup", "neurovision", "earth2echo", "doculabubu", "acm", "securecheck", "fox", "parkguard", "sola"].map(piece);
 
 export type Collection = { id: string; title: string; line: string; pieces: string[] };
 
