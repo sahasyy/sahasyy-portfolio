@@ -8,6 +8,15 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/:file(opening.m4a|fonts/.*)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: `public, max-age=${MONTH_SECONDS}, stale-while-revalidate=${YEAR_SECONDS}`,
+          },
+        ],
+      },
+      {
         source: "/:path*{.jpg,.jpeg,.png,.webp,.avif,.gif,.svg,.ico}",
         headers: [
           {
