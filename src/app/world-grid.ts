@@ -3,6 +3,8 @@
 // into 57 square rows). Each row is 128 bits as hex, most significant bit = westernmost cell.
 
 export const GRID = { cols: 128, rows: 57, top: 77.5 } as const;
+/** The side of one dot, as a share of its cell. Everything drawn on this grid uses it: the land, and the headshot. */
+export const DOT = .44;
 
 const UNIT = (2 * Math.PI) / GRID.cols;
 const miller = (lat: number) => 1.25 * Math.log(Math.tan(Math.PI / 4 + 0.4 * (lat * Math.PI / 180)));

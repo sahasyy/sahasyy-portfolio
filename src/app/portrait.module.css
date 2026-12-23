@@ -1,0 +1,8 @@
+/* The page gives the square its width (SHARE in Portrait.tsx), so a cell here is as wide as a cell of the map. */
+.beam { width: 100%; }
+.portrait { aspect-ratio: 1; background: var(--paper); border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.portrait svg { display: block; width: 100%; height: 100%; fill: var(--ink); }
+/* It comes up the way a print does: the darkest dots first, then each lighter shade. The faint ground is there from the start. */
+.portrait path[style] { animation: develop .7s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes develop { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .portrait path[style] { animation: none; } }

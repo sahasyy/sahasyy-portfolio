@@ -1,242 +1,105 @@
 "use client";
 
-import Image from "next/image";
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { experiences, interests, type Detail } from "./portfolio-data";
+import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import s from "./portfolio.module.css";
-import { GeoLabel, PhotoWall, PlacesMap } from "./DraftingDetails";
-import BlueprintIntro from "./BlueprintIntro";
-import MeasurementOverlay from "./MeasurementOverlay";
-import { PencilFilters } from "./SheetChrome";
-import { Icon } from "./Icons";
-import Keepsake from "./Stub";
-import WorkTable, { type WorkTableHandle } from "./WorkTable";
-
-function ExternalLink({ href, children, className, plot }: { href: string; children: ReactNode; className?: string; plot?: string }) {
-  return <a className={className} data-plot={plot} href={href} target="_blank" rel="noopener noreferrer">{children}<Icon /></a>;
-}
-
-function SheetHeading({ title, kicker, children }: { title: string; kicker?: string; children?: ReactNode }) {
-  return <header className={s.sheetHeading}>
-    {kicker && <div className={s.ruleLabel} data-reveal=""><span>{kicker}</span></div>}
-    <h2 data-reveal="" style={{ "--reveal-delay": "60ms" } as CSSProperties}>{title}</h2>
-    {children && <p data-reveal="" style={{ "--reveal-delay": "120ms" } as CSSProperties}>{children}</p>}
-  </header>;
-}
-
-function DallasClock() {
-  const [time, setTime] = useState<string | null>(null);
-  useEffect(() => {
-    // "14:05 CDT": the zone name follows daylight saving on its own.
-    const update = () => setTime(new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short" }).format(new Date()));
-    const first = window.setTimeout(update, 0);
-    const interval = window.setInterval(update, 20_000);
-    return () => { window.clearTimeout(first); window.clearInterval(interval); };
-  }, []);
-  // The time is invisible until the client has it, so the header never flashes a placeholder.
-  return <span className={s.clock} data-plot="note">
-    <span className={s.clockTime} data-ready={time ? "" : undefined}>{time ?? "00:00 CDT"}</span>
-  </span>;
-}
-
-function DetailDialog({ detail, onClose }: { detail: Detail; onClose: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const dialog = ref.current;
-    const previousOverflow = document.body.style.overflow;
-    dialog?.showModal();
-    document.body.style.overflow = "hidden";
-    return () => { document.body.style.overflow = previousOverflow; dialog?.close(); };
-  }, []);
-
-  return <dialog ref={ref} className={s.dialog} aria-labelledby="detail-title" onClose={(event) => { if (!event.currentTarget.open) onClose(); }} onClick={(event) => {
-    if (event.target === event.currentTarget) {
-      const bounds = event.currentTarget.getBoundingClientRect();
-      if (event.clientX < bounds.left || event.clientX > bounds.right || event.clientY < bounds.top || event.clientY > bounds.bottom) onClose();
-    }
-  }}>
-    <div className={s.dialogBar}><span>Field notes / {detail.title}</span><button onClick={onClose} aria-label="Close details" autoFocus><Icon name="close" /></button></div>
-    <div className={s.dialogHero}><Image src={detail.image} alt={detail.title} fill sizes="(max-width: 760px) 100vw, 820px" /></div>
-    <div className={s.dialogBody}>
-      <span className={s.dialogSubtitle}>{detail.subtitle}</span><h2 id="detail-title">{detail.title}</h2>
-      {detail.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
-      {detail.links.length > 0 && <div className={s.detailLinks}>{detail.links.map((link) => <ExternalLink key={link.href} href={link.href}>{link.label}</ExternalLink>)}</div>}
-      {detail.images?.map((image) => <figure className={s.detailFigure} key={image.src}><Image src={image.src} alt={image.alt} width={1100} height={825} sizes="(max-width: 760px) 100vw, 720px" loading="lazy" /><figcaption>{image.alt}</figcaption></figure>)}
-    </div>
-  </dialog>;
-}
-
-function Listening() {
-  const [track, setTrack] = useState<{ isPlaying: boolean; title?: string; artist?: string; url?: string } | null>(null);
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setInterval> | undefined;
-    const update = async () => {
-      if (document.hidden) return;
-      try {
-        const response = await fetch("/api/music", { signal: controller.signal });
-        if (response.ok) setTrack(await response.json());
-      } catch { /* Music is optional; the contact section still works offline. */ }
-    };
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) { void update(); timer = setInterval(update, 60_000); }
-      else if (timer) { clearInterval(timer); timer = undefined; }
-    });
-    if (ref.current) observer.observe(ref.current);
-    return () => { observer.disconnect(); controller.abort(); if (timer) clearInterval(timer); };
-  }, []);
-  return <div ref={ref} className={s.listening}>
-    <span className={s.equalizer} data-playing={track?.isPlaying || undefined} aria-hidden="true"><i /><i /><i /><i /></span>
-    {track?.isPlaying && track.title ? <span>On repeat: {track.url ? <a href={track.url} target="_blank" rel="noopener noreferrer">{track.title}</a> : track.title} {track.artist && `by ${track.artist}`}</span> : <span>A quiet moment. Nothing playing right now.</span>}
-  </div>;
-}
+import { GeoLabel, PlacesMap } from "./DraftingDetails";
+import Glide from "./Glide";
+import Ledger, { EXPERIENCE, PROJECTS, type Entry } from "./Ledger";
+import Portrait, { SHARE } from "./Portrait";
+import Snow from "./Snow";
 
 const email = "sahassharma19@gmail.com";
 const github = "https://github.com/sahasyy";
 const linkedin = "https://www.linkedin.com/in/sahassharma/";
 
-/** Everything around the drawing: the intro, the frame, the measuring pencil, the header. */
-function SheetShell({ children }: { children: ReactNode }) {
-  const frame = useRef<HTMLDivElement>(null);
+/*
+ * Three tabs, and the part of the address after the # says which one is showing: nothing (or a place on the first tab)
+ * is About, #projects and #experience are the two lists, and #experience-tmobile is a list with one row already open.
+ * Keeping it in the address means a reload stays put, a link can point at a row, and Back steps through the tabs.
+ *
+ * All three are always in the page. The stylesheet shows the one the address names (see .panel in the styles), so the
+ * right tab is up before any script has run, and the lists are there for anything that reads the page without one.
+ * What is worked out here only follows along: which tab to mark in the header, and where to scroll.
+ */
+type Tab = "about" | "projects" | "experience";
+const TABS: { id: Tab; label: string; href: string }[] = [
+  { id: "about", label: "About", href: "#identity" },
+  { id: "projects", label: "Projects", href: "#projects" },
+  { id: "experience", label: "Experience", href: "#experience" },
+];
+const LISTS: { id: Exclude<Tab, "about">; title: string; entries: Entry[] }[] = [
+  { id: "projects", title: "Projects", entries: PROJECTS },
+  { id: "experience", title: "Experience", entries: EXPERIENCE },
+];
+const listen = (update: () => void) => { window.addEventListener("hashchange", update); return () => window.removeEventListener("hashchange", update); };
+const useAddress = () => useSyncExternalStore(listen, () => location.hash.slice(1), () => "");
+/** The same answer the stylesheet reaches: a list shows when the address is the list itself or one of its rows. */
+const read = (address: string): { tab: Tab; entry: string } => {
+  for (const { id, entries } of LISTS) {
+    if (address === id) return { tab: id, entry: "" };
+    const entry = entries.find((item) => address === `${id}-${item.id}`);
+    if (entry) return { tab: id, entry: entry.id };
+  }
+  return { tab: "about", entry: "" };
+};
 
-  // The frame's rails step aside wherever a full-bleed block crosses them, so they never draw over pictures.
-  useEffect(() => {
-    const rails = frame.current;
-    if (!rails) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const blocks = Array.from(document.querySelectorAll("[data-bleed]"), (block) => block.getBoundingClientRect())
-        .filter((box) => box.bottom > 0 && box.top < innerHeight).sort((a, b) => a.top - b.top);
-      if (!blocks.length) { rails.style.removeProperty("--rail-mask"); return; }
-      const stops: string[] = [];
-      let cursor = 0;
-      blocks.forEach((box) => {
-        const top = Math.max(0, Math.round(box.top)), bottom = Math.min(innerHeight, Math.round(box.bottom));
-        if (top > cursor) stops.push(`#000 ${cursor}px ${top}px`);
-        stops.push(`transparent ${Math.max(cursor, top)}px ${bottom}px`);
-        cursor = Math.max(cursor, bottom);
-      });
-      if (cursor < innerHeight) stops.push(`#000 ${cursor}px ${innerHeight}px`);
-      rails.style.setProperty("--rail-mask", `linear-gradient(to bottom, ${stops.join(", ")})`);
-    };
-    const request = () => { if (!raf) raf = requestAnimationFrame(update); };
-    const observer = new ResizeObserver(request);
-    observer.observe(document.body);
-    window.addEventListener("scroll", request, { passive: true });
-    window.addEventListener("resize", request);
-    request();
-    return () => { cancelAnimationFrame(raf); observer.disconnect(); window.removeEventListener("scroll", request); window.removeEventListener("resize", request); };
-  }, []);
-  useEffect(() => {
-    const preference = matchMedia("(prefers-reduced-motion: reduce)");
-    const elements = document.querySelectorAll<HTMLElement>("[data-reveal]");
-    const showAll = () => elements.forEach((element) => { element.dataset.reveal = "visible"; });
-    if (preference.matches || !("IntersectionObserver" in window)) { showAll(); return; }
-    const observer = new IntersectionObserver((entries) => entries.forEach((entry) => {
-      if (!entry.isIntersecting) return;
-      (entry.target as HTMLElement).dataset.reveal = "visible";
-      observer.unobserve(entry.target);
-    }), { threshold: .12, rootMargin: "0px 0px -6% 0px" });
-    elements.forEach((element) => {
-      element.dataset.reveal = element.getBoundingClientRect().top < innerHeight * .94 ? "visible" : "waiting";
-      if (element.dataset.reveal === "waiting") observer.observe(element);
-    });
-    preference.addEventListener("change", showAll);
-    return () => { observer.disconnect(); preference.removeEventListener("change", showAll); };
-  }, []);
-
-  return <div className={s.site} data-intro="pending">
-    <PencilFilters />
-    <BlueprintIntro />
-    <a className={s.skipLink} href="#main">Skip to content</a>
-    <div ref={frame} className={s.frame} aria-hidden="true">
-      <b className={`${s.rail} ${s.railInner} ${s.railLeft}`}><i className={s.scale} /></b>
-      <b className={`${s.rail} ${s.railInner} ${s.railRight}`} />
-      <b className={`${s.rail} ${s.railOuter} ${s.railLeft}`} />
-      <b className={`${s.rail} ${s.railOuter} ${s.railRight}`} />
-      <i className={s.crop} /><i className={s.crop} /><i className={s.crop} /><i className={s.crop} />
-    </div>
-    <MeasurementOverlay />
-    <header className={`${s.container} ${s.topbar}`}>
-      <a href="#identity" data-plot="nav" className={s.brand} aria-label="Sahas Sharma, back to top"><strong className={s.brandName}>Sahas</strong></a>
-      <div className={s.topbarRight}>
-        <DallasClock />
-        <a data-plot="nav" className={s.mailLink} href={`mailto:${email}`}><Icon name="mail" size={15} /><span>Email</span></a>
-        <a data-plot="nav" className={s.iconLink} href={github} target="_blank" rel="noopener noreferrer" aria-label="GitHub"><Icon name="github" size={15} /></a>
-        <a data-plot="nav" className={`${s.iconLink} ${s.linkedinLink}`} href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={15} /></a>
-      </div>
-    </header>
-    <div className={`${s.container} ${s.dimension}`} data-sheet="" aria-hidden="true"><b className={s.dimensionBleed} /><i className={s.dimensionRule} /><em className={`${s.crosshair} ${s.crosshairLeft}`} /><em className={`${s.crosshair} ${s.crosshairRight}`} /></div>
-    {children}
+/** The first tab: a paragraph and a headshot side by side, then where I have been. */
+function About() {
+  // The names in the paragraph lead to their row on the Experience tab, already open.
+  const told = (id: string, label: string) => <a href={`#experience-${id}`}>{label}</a>;
+  return <div className={s.home}>
+    <section id="identity" className={`${s.container} ${s.identity}`} aria-labelledby="identity-title" style={{ "--share": SHARE } as CSSProperties}>
+      <h1 id="identity-title" className={s.unseen}>Sahas Sharma</h1>
+      <div className={s.words}><p className={s.bio}>
+        Hi, I&apos;m Sahas. I study computer science at UT Dallas and work on machine learning at {told("tmobile", "T-Mobile")} and {told("colossal", "Colossal Biosciences")}. I&apos;ve led {told("acm", "ACM Research")} and helped bring hackers together at {told("hackutd", "HackUTD")}. I was born in <GeoLabel place="NAG" />, grew up between <GeoLabel place="BOM" /> and the States, and now call <GeoLabel place="DFW" /> home.
+      </p>
+      <p className={s.links}>
+        <a href={`mailto:${email}`}>Email</a>
+        <a href={github} target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href={linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+      </p></div>
+      <div className={s.face}><Portrait /></div>
+    </section>
+    <section id="places" className={`${s.container} ${s.places}`} aria-label="Places"><PlacesMap /></section>
   </div>;
 }
 
-/** The last sheet: say hello, the places, the stub, and a quiet footer. */
-function ContactSheet() {
-  const [sound, setSound] = useState(false);
-  const [audioError, setAudioError] = useState("");
-  const audio = useRef<HTMLAudioElement>(null);
-  async function toggleSound() {
-    const player = audio.current;
-    if (!player) return;
-    if (sound) { player.pause(); setSound(false); return; }
-    try { player.volume = .3; await player.play(); setSound(true); setAudioError(""); }
-    catch { setAudioError("Audio could not start. Please try again."); }
-  }
-  return <section id="contact" className={s.contactSection} aria-labelledby="contact-heading">
-    <div className={s.container}>
-      <h2 id="contact-heading" className={s.srOnly}>Places and a keepsake</h2>
-      <div className={s.mapCenter}><PlacesMap /></div>
-      <Keepsake />
-      <footer>
-        <div className={s.footerLinks}><a href="#identity">sahassharma.com</a><GeoLabel place="DFW" /><div><a href={`mailto:${email}`}><Icon name="mail" /> Email</a><a className={s.iconLink} href={github} target="_blank" rel="noopener noreferrer" aria-label="GitHub"><Icon name="github" size={17} /></a><a className={s.iconLink} href={linkedin} target="_blank" rel="noopener noreferrer" aria-label="LinkedIn"><Icon name="linkedin" size={17} /></a></div></div>
-        <div className={s.footerMusic}><Listening /><button onClick={toggleSound} aria-pressed={sound}>Sound {sound ? "on" : "off"}<span aria-hidden="true">{sound ? "−" : "+"}</span></button><span role="status">{audioError}</span></div>
-        <audio ref={audio} src="/sahasaudio.mp3" loop preload="none" />
-      </footer>
-    </div>
-  </section>;
-}
-
 export default function Portfolio() {
-  const [detail, setDetail] = useState<Detail | null>(null);
-  const table = useRef<WorkTableHandle>(null);
-  // The names in the bio open each chapter's story on the table, where the rest of the work is told.
-  const story = (id: string, label: string) => <button type="button" className={s.storyLink} onClick={() => table.current?.open(experiences.find((item) => item.id === id)!)}>{label}</button>;
-  return <SheetShell>
-    <main id="main" className={s.sheetMain}>
-      <section id="identity" className={s.identity} aria-labelledby="identity-title">
-        <div className={s.container} data-plot-column="">
-          <div className={s.intro}>
-            <p className={s.hello} data-plot="copy">Hello, I&apos;m</p>
-            <h1 id="identity-title" data-plot="title">Sahas<span> Sharma</span></h1>
-            <p className={s.subtitle} data-plot="copy">A curious engineer</p>
-            <div className={s.bio}>
-              <p data-plot="paragraph">I build things at the intersection of <strong>machine learning, research, and people.</strong> Currently studying computer science at UT Dallas and putting it to work at {story("tmobile", "T-Mobile")} and {story("colossal", "Colossal Biosciences")}.</p>
-              <p data-plot="paragraph">From leading {story("acm", "ACM Research")} to bringing hackers together at {story("hackutd", "HackUTD")}, I care as much about the people behind the work as the thing we end up making.</p>
-              <p data-plot="paragraph">Born in <GeoLabel place="NAG" />, raised between <GeoLabel place="BOM" /> and the States, now living in <GeoLabel place="DFW" />. You can reach me by <a href={`mailto:${email}`}><Icon name="mail" size={14} /> email</a>, or find me on <a href={linkedin} target="_blank" rel="noopener noreferrer"><Icon name="linkedin" size={14} /> LinkedIn</a>.</p>
-            </div>
-            <div className={s.introMeta} data-plot="note">Updated October 2026</div>
-          </div>
-        </div>
-        <div className={`${s.container} ${s.work}`}><WorkTable ref={table} /></div>
-      </section>
-      <section id="outside" className={s.personalSection} aria-labelledby="outside-heading">
-        <div className={s.container}>
-          <div className={s.personalText}>
-          <div id="outside-heading"><SheetHeading title="Things I love doing" /></div>
-          <ul className={s.personalList}>
-            {interests.map((interest, index) => <li key={interest.id}><span aria-hidden="true">{["✎", "♧", "▷", "¶"][index]}</span><button onClick={() => setDetail(interest)}>{["Drawing. I can lose an hour to a page and never notice it going.", "Cooking. Food is how I remember places, and how I share them.", "Films. A good story, a little sincerity, and a lot of nostalgia.", "Poetry. A few words for the things I can't quite say out loud."][index]}</button></li>)}
-            <li><span aria-hidden="true">⌁</span><span>Idris and Ling. Two service dogs, and the best company.</span></li>
-            <li><span aria-hidden="true">↗</span><span><GeoLabel place="NAG" /> to <GeoLabel place="DFW" />, by way of <GeoLabel place="BOM" />, <GeoLabel place="JYC" />, <GeoLabel place="RDU" />, <GeoLabel place="GAI" /> and <GeoLabel place="CHI" />. Collecting stories along the way.</span></li>
-          </ul>
-          </div>
-          <PhotoWall />
-        </div>
-      </section>
-      <ContactSheet />
+  const address = useAddress();
+  const { tab, entry } = read(address);
+  const last = useRef<Tab | null>(null);
+
+  // A new tab starts at its top. A link to one row opens that row and brings it into view. A link to a place on the
+  // first tab (the map, say) from another tab goes to that place.
+  useEffect(() => {
+    const changed = last.current !== null && last.current !== tab;
+    last.current = tab;
+    if (entry) {
+      const row = document.getElementById(`${tab}-${entry}`);
+      if (row instanceof HTMLDetailsElement) { row.open = true; row.scrollIntoView({ block: "center", behavior: "instant" }); return; }
+    }
+    if (!changed) return;
+    const place = tab === "about" && address && address !== "identity" ? document.getElementById(address) : null;
+    if (place) place.scrollIntoView({ behavior: "instant" }); else window.scrollTo({ top: 0, behavior: "instant" });
+  }, [tab, entry, address]);
+
+  return <div className={s.site}>
+    <Snow />
+    <a className={s.skipLink} href="#main">Skip to content</a>
+    <header className={s.topbar}>
+      <div className={`${s.container} ${s.navigation}`}>
+        <a href="#identity" className={s.brand} aria-label="Sahas Sharma, back to the start">Sahas<span> Sharma</span></a>
+        <nav aria-label="Main">
+          <Glide>{TABS.map((item) => <a key={item.id} href={item.href} aria-current={item.id === tab ? "page" : undefined}>{item.label}</a>)}</Glide>
+        </nav>
+      </div>
+    </header>
+    <main id="main">
+      <About />
+      {LISTS.map((list) => <section key={list.id} id={list.id} className={`${s.container} ${s.panel}`} aria-labelledby={`${list.id}-heading`}>
+        <h2 id={`${list.id}-heading`} className={s.unseen}>{list.title}</h2>
+        <Ledger name={list.id} entries={list.entries} />
+      </section>)}
     </main>
-    {detail && <DetailDialog key={detail.id} detail={detail} onClose={() => setDetail(null)} />}
-  </SheetShell>;
+  </div>;
 }

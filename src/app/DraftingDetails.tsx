@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
-import { Fragment, memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { GRID, landAt, landCells, project, unproject } from "./world-grid";
+import { ThinkingOrb } from "thinking-orbs";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { DOT, GRID, landAt, landCells, project, unproject } from "./world-grid";
+import Glide from "./Glide";
 import s from "./drafting.module.css";
 
 export type Code = "NAG" | "BOM" | "JYC" | "RDU" | "GAI" | "CHI" | "DFW";
@@ -163,82 +165,41 @@ export function GeoLabel({ place, placement = "above" }: { place: Code; placemen
 
 /** Each print: its file's true pixel size, its caption, and a turn. */
 const photographs = [
-  { src: "/me.jpg", caption: "somewhere in between", size: [700, 697], turn: -2.2 },
-  { src: "/dallas.jpg", caption: "for the time being", size: [1400, 933], turn: 1.6 },
-  { src: "/idris-ling.jpg", caption: "the best company", size: [900, 847], turn: -1.4 },
-  { src: "/jersey.jpg", caption: "a place called home", size: [835, 900], turn: 2.2 },
-  { src: "/hackutd2-drawer.jpg", caption: "lost in the pages", size: [1600, 1066], turn: -2.4 },
-  { src: "/utdallas.jpg", caption: "the next chapter", size: [900, 875], turn: -1.8 },
-  { src: "/mumbai.jpg", caption: "Bombay, always", size: [969, 1000], turn: 2.4 },
-  { src: "/sketch-card.jpg", caption: "one more page", size: [900, 744], turn: 2.6 },
-  { src: "/cooking.jpg", caption: "made with love", size: [1200, 847], turn: -2.4 },
-  { src: "/poetry.png", caption: "a thought, on paper", size: [730, 780], turn: -2 },
-  { src: "/sola-sahas-modal.jpg", caption: "an idea became a trip", size: [1200, 576], turn: -1.2 },
-  { src: "/cooking1-card.jpg", caption: "worth the detour", size: [900, 648], turn: 2.4 },
-  { src: "/films-card.jpg", caption: "one more rewatch", size: [900, 600], turn: 1.9 },
-  { src: "/telora-sola.png", caption: "a room full of builders", size: [1179, 870], turn: -2.8 },
-  { src: "/parkguard-modal.jpg", caption: "built with these people", size: [1100, 825], turn: 1.8 },
+  { src: "/mumbai.jpg", caption: "Bombay, little me", alt: "Sahas as a child on a street in Bombay", turn: -5, cut: "stamp", mark: "BOM" },
+  { src: "/dallas.jpg", caption: "for the time being", alt: "Sahas in Dallas, under a red neon sign", turn: 3, cut: "film" },
+  { src: "/idris-ling.jpg", caption: "Idris + Ling", alt: "Idris and Ling, two dogs asleep nose to nose", turn: -3, cut: "tape" },
+  { src: "/sketch-card.jpg", caption: "tiger in pencil", alt: "My tiger drawing with the pencil still on the page", turn: 5, cut: "sketch" },
+  { src: "/hackutd2-drawer.jpg", caption: "Lost in the Pages", alt: "With friends at HackUTD, in front of the Lost in the Pages sign", turn: 4, cut: "tape" },
+  { src: "/cooking1-card.jpg", caption: "worth the detour", alt: "A close-up of a meal at the table", turn: -4, cut: "stamp", mark: "10/10" },
+  { src: "/jersey.jpg", caption: "Jersey City", alt: "A childhood snapshot of me in Jersey City", turn: 5, cut: "plain" },
+  { src: "/utdallas.jpg", caption: "my tie matched!", alt: "My orange tie, first-place trophy and orange fingerspelling research poster at UT Dallas", turn: -3, cut: "tape" },
+  { src: "/poetry.png", caption: "Nocturne", alt: "A page from my poem Nocturne", turn: -4, cut: "plain" },
+  { src: "/sola-sahas-modal.jpg", caption: "Sola, off campus", alt: "Sahas outside a cabin on the Sola trip", turn: 3, cut: "film" },
+  { src: "/cooking.jpg", caption: "tabletop grill", alt: "The grill in the middle of a shared meal", turn: -4, cut: "plain" },
+  { src: "/parkguard-modal.jpg", caption: "ParkGuard crew", alt: "Our ParkGuard team at the hackathon", turn: 4, cut: "stamp", mark: "SMU" },
 ];
-/** Two prints start on top of the stack; everything else stacks in order. */
-const HEROES = [2, 10];
-/** When the column has room beside the list, these three lean in a loose stack there; the rest gather below. */
-const BESIDE = [3, 2, 9];
+const HEROES = [2, 7];
 
 type Spot = { x: number; y: number; w: number; h: number; border: number; strip: number; photo: number; turn: number; slant: number };
-type Layout = { wide: boolean; width: number; height: number; shift: number; spots: Spot[] };
+type Layout = { width: number; height: number; spots: Spot[] };
 
-/** Height-driven print sizes: a landscape window is 144 units tall, a portrait one 204, each ±10%. */
-function measurePrints(scale: number) {
-  return photographs.map((photo, index) => {
-    const portrait = photo.size[1] > photo.size[0];
-    const photoHeight = (portrait ? 204 : 144) * scale * (.9 + seeded(index, 1) * .2);
-    const border = 12 * scale, strip = border + 32 * scale;
-    return { w: photoHeight * photo.size[0] / photo.size[1] + border * 2, h: photoHeight + border + strip, border, strip, photo: photoHeight };
-  });
-}
-
-/**
- * Places every print inside the column, `width` wide, beside a text block whose right edge is `textRight` and whose
- * height is `textHeight`. Nothing leaves the column: the board keeps the same measure as every other section.
- */
-function arrange(width: number, textRight: number, textHeight: number, shift: number): Layout {
-  const slant = (index: number) => (seeded(index, 5) * 2 - 1) * 1.5;
-  const natural = measurePrints(.86);
-  const average = natural.reduce((sum, size) => sum + size.w, 0) / natural.length;
-  // A row holds as many prints as fit overlapping by about a fifth: six across a full column, three on a phone.
-  const perRow = clamp(Math.floor((width - 12) / (average * .8)), 3, 6);
-  const sizes = measurePrints(.86 * clamp((width - 12) / (perRow * average * .8), .5, 1));
-  const room = width - textRight - 32;
-  const beside = width >= 900 && room >= Math.max(...BESIDE.map((index) => sizes[index].w)) * .9;
-  const spots: Spot[] = [];
-  let top = 8;
-  if (beside) {
-    // Down the strip right of the list, each print a little further in than the one above it.
-    const tallest = Math.max(...BESIDE.map((index) => sizes[index].h));
-    const step = Math.max(tallest * .45, (textHeight - tallest) / (BESIDE.length - 1));
-    BESIDE.forEach((index, order) => {
-      const size = sizes[index];
-      const x = width - size.w - 8 - (order % 2) * Math.min(48, room - size.w);
-      spots[index] = { ...size, x: clamp(x + (seeded(index, 2) * 2 - 1) * 6, textRight + 16, width - size.w), y: Math.max(0, order * step + (seeded(index, 3) * 2 - 1) * 6), turn: photographs[index].turn * 1.4, slant: slant(index) };
-    });
-    top = Math.max(textHeight, ...BESIDE.map((index) => spots[index].y + spots[index].h * .7)) + 36;
-  }
-  // The pile: rows that overlap by about a fifth, the first and last print of each row against the column's edges.
-  const rest = photographs.map((_, index) => index).filter((index) => !beside || !BESIDE.includes(index));
-  const pitch = Math.round(rest.reduce((sum, index) => sum + sizes[index].h, 0) / rest.length * .8);
-  rest.forEach((index, order) => {
-    const size = sizes[index], row = Math.floor(order / perRow), column = order % perRow;
-    const first = row * perRow, count = Math.min(perRow, rest.length - first);
-    const right = width - 12 - sizes[rest[first + count - 1]].w;
-    const x = count === 1 ? (width - size.w) / 2 : 6 + (right - 6) * column / (count - 1);
-    spots[index] = {
-      ...size,
-      x: clamp(x + (seeded(index, 2) * 2 - 1) * 7, 0, width - size.w),
-      y: Math.max(0, top + row * pitch + (seeded(index, 3) * 2 - 1) * 7),
-      turn: (seeded(index, 4) * 2 - 1) * 6, slant: slant(index),
+/** Keep a whole subject visible in each slot. Let only the outside corners of prints overlap. */
+function arrange(width: number): Layout {
+  const across = width >= 780 ? 4 : width >= 530 ? 3 : 2;
+  const pitch = width / across;
+  const row = pitch * 1.02;
+  const spots = photographs.map(({ turn, cut }, i) => {
+    const strip = Math.max(27, pitch * .17), border = pitch * .055;
+    const w = pitch * (cut === "film" ? 1.04 : .92 + seeded(i, 1) * .08);
+    const photo = pitch * (cut === "film" ? .66 : .78 + seeded(i, 2) * .08);
+    const h = photo + border + strip;
+    return {
+      w, h, photo, border, strip, turn, slant: (seeded(i, 5) - .5) * 3,
+      x: clamp(i % across * pitch + (pitch - w) / 2, 0, width - w),
+      y: 16 + Math.floor(i / across) * row + (row - h) / 2 + (seeded(i, 3) - .5) * pitch * .09,
     };
   });
-  return { wide: beside, width, shift: beside ? shift : 0, spots, height: Math.ceil(Math.max(...spots.map((spot) => spot.y + spot.h)) + 24) };
+  return { width, spots, height: Math.ceil(Math.max(...spots.map(spot => spot.y + spot.h)) + 15) };
 }
 
 type Pair = [number, number];
@@ -647,27 +608,13 @@ export function PhotoWall() {
   const [layout, setLayout] = useState<Layout | null>(null);
 
   useLayoutEffect(() => {
-    const node = wall.current, parent = node?.parentElement;
-    if (!node || !parent) return;
-    let inputs = "";
-    // Offsets rather than bounding boxes: the heading's reveal transform must not move the board.
+    const node = wall.current;
+    if (!node) return;
     const measure = () => {
-      const first = parent.firstElementChild as HTMLElement | null, last = node.previousElementSibling as HTMLElement | null;
-      if (!first || !last || first === node) return;
       const width = node.clientWidth;
-      const natural = node.offsetTop - (parseFloat(node.style.marginTop) || 0);
-      const textHeight = last.offsetTop + last.offsetHeight - first.offsetTop;
-      const shift = first.offsetTop - natural;
-      // The list's own measure (not the block's) is where the free strip beside it begins.
-      const textRight = Math.round(Math.max(...Array.from(first.querySelectorAll("h2, ul"), (element) => element.getBoundingClientRect().right)) - node.getBoundingClientRect().left);
-      // The board's own height feeds back into the parent's size; only a real change re-deals the prints.
-      const next = `${width} ${textRight} ${textHeight} ${shift}`;
-      if (next === inputs) return;
-      inputs = next;
-      setLayout(arrange(width, textRight, textHeight, shift));
+      if (width) setLayout(prev => prev?.width === width ? prev : arrange(width));
     };
     const observer = new ResizeObserver(measure);
-    observer.observe(parent);
     observer.observe(node);
     measure();
     return () => observer.disconnect();
@@ -691,11 +638,11 @@ export function PhotoWall() {
     return () => { live = false; };
   }, [layout]);
 
-  return <div ref={wall} className={s.photoWall} style={{ height: layout?.height ?? 0, marginTop: layout?.wide ? layout.shift : 0 }}>
+  return <div ref={wall} className={s.photoWall} data-reveal="" style={{ height: layout?.height }}>
     <ul ref={list} className={s.prints} aria-label="Photographs, off the clock" aria-describedby={hint}>
       {layout?.spots.map((spot, index) => {
         const photo = photographs[index];
-        return <li key={photo.src} className={s.print} data-print="" tabIndex={0}
+        return <li key={photo.src} className={s.print} data-print={photo.cut} tabIndex={0}
           style={{ width: spot.w, height: spot.h, "--border": `${spot.border}px`, "--strip": `${spot.strip}px`, "--photo": `${spot.photo}px`, "--slant": `${spot.slant.toFixed(2)}deg` } as CSSProperties}
           onPointerEnter={(event) => board.current?.enter(index, event)}
           onPointerLeave={(event) => board.current?.leave(index, event)}
@@ -709,11 +656,15 @@ export function PhotoWall() {
           onKeyDown={(event) => board.current?.key(index, event)}>
           <span className={s.halo} aria-hidden="true" />
           <span className={s.paper}>
-            <span className={s.window}><Image src={photo.src} alt={`Photo: ${photo.caption}`} fill sizes="(min-width: 1700px) 360px, 280px" draggable={false} /></span>
+            <span className={s.window}><Image src={photo.src} alt={photo.alt} fill sizes="(max-width: 530px) 45vw, 240px" draggable={false} /></span>
             <span className={s.caption} aria-hidden="true"><span>{photo.caption}</span></span>
             <span className={s.sheen} aria-hidden="true" />
             <span className={s.gloss} aria-hidden="true" />
           </span>
+          {photo.mark && <span className={s.postmark} aria-hidden="true">{photo.mark}</span>}
+          {photo.cut === "sketch" && <svg className={s.scribble} viewBox="0 0 60 48" aria-hidden="true">
+            <path d="M5 19 21 6 20 29 45 5 40 31 55 16M6 42Q20 33 54 38" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" />
+          </svg>}
         </li>;
       })}
     </ul>
@@ -744,11 +695,10 @@ function nightMask(time: number, dots: readonly { lat: number; lon: number }[] =
 }
 
 const Land = memo(function Land({ night }: { night: string }) {
-  return <g className={s.land}>{landCells.map((cell, index) => <rect key={index} x={cell.col + .28} y={cell.row + .28} width=".44" height=".44" data-night={night[index] === "1" ? "" : undefined} />)}</g>;
+  return <g className={s.land}>{landCells.map((cell, index) => <rect key={index} x={cell.col + (1 - DOT) / 2} y={cell.row + (1 - DOT) / 2} width={DOT} height={DOT} data-night={night[index] === "1" ? "" : undefined} />)}</g>;
 });
 
 const MERIDIANS = [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150];
-const HOUR_LONGITUDES = [-180, -90, 0, 90];
 const EQUATOR = project(0, 0).y, CANCER = project(23.44, 0).y, CAPRICORN = project(-23.44, 0).y;
 const spot = (code: Code) => { const city = byCode(code); return project(city.lat, city.lon); };
 
@@ -781,8 +731,8 @@ const CYCLE = LEGS.reduce((sum, leg) => sum + leg.seconds + leg.hold, 0);
  */
 const DETAILS = [
   // Detail A leans a little west so Dallas's ring clears the rim.
-  { letter: "A", ratio: "5:2", codes: ["JYC", "RDU", "GAI", "CHI", "DFW"] as Code[], lens: { x: 15, y: 39.5, r: 14 }, scale: 2.5, lean: -.35 },
-  { letter: "B", ratio: "3:1", codes: ["NAG", "BOM"] as Code[], lens: { x: 92, y: 45, r: 8 }, scale: 3, lean: 0 },
+  { letter: "A", codes: ["JYC", "RDU", "GAI", "CHI", "DFW"] as Code[], lens: { x: 15, y: 39.5, r: 14 }, scale: 2.5, lean: -.35 },
+  { letter: "B", codes: ["NAG", "BOM"] as Code[], lens: { x: 92, y: 45, r: 8 }, scale: 3, lean: 0 },
 ].map((detail) => {
   const points = detail.codes.map(spot);
   const xs = points.map((point) => point.x), ys = points.map((point) => point.y);
@@ -797,11 +747,9 @@ const DETAILS = [
   }
   const angle = Math.atan2(detail.lens.y - centre.y, detail.lens.x - centre.x);
   const leader = { x1: centre.x + Math.cos(angle) * reach, y1: centre.y + Math.sin(angle) * reach, x2: detail.lens.x - Math.cos(angle) * detail.lens.r, y2: detail.lens.y - Math.sin(angle) * detail.lens.r };
-  // The callout's letter sits on the far side of its circle from the leader.
-  const tag = { x: centre.x - Math.cos(angle) * (reach + 1.3), y: centre.y - Math.sin(angle) * (reach + 1.3) };
   const meridians = MERIDIANS.map((lon) => (lon + 180) / 360 * GRID.cols).filter((x) => Math.abs(x - centre.x) < reach);
   const parallels = [EQUATOR, CANCER, CAPRICORN].filter((y) => Math.abs(y - centre.y) < reach);
-  return { ...detail, centre, reach, dots, leader, tag, meridians, parallels, view: `translate(${detail.lens.x} ${detail.lens.y}) scale(${detail.scale}) translate(${-centre.x} ${-centre.y})` };
+  return { ...detail, centre, reach, dots, leader, meridians, parallels, view: `translate(${detail.lens.x} ${detail.lens.y}) scale(${detail.scale}) translate(${-centre.x} ${-centre.y})` };
 });
 const detailOf = (code: Code) => DETAILS.find((detail) => detail.codes.includes(code))!;
 /** Where a place's marker sits: inside its detail view, not on the crowded world map. */
@@ -839,9 +787,9 @@ type Tally = {
   countries: { code: string; count: number }[]; cities: { city: string; country: string; count: number }[]; cells: { x: number; y: number; count: number }[];
 };
 const VIEWS: { id: View; label: string; caption: string }[] = [
-  { id: "places", label: "Places", caption: "Places that shaped me." },
-  { id: "journey", label: "Journey", caption: "Every move, in order." },
-  { id: "visitors", label: "Visitors", caption: "Who has been here." },
+  { id: "places", label: "Places", caption: "Places that shaped me" },
+  { id: "journey", label: "Journey", caption: "Every move, in order" },
+  { id: "visitors", label: "Visitors", caption: "Who has been here" },
 ];
 const HOMES: { code: Code; note: string }[] = [{ code: "BOM", note: "Where I'm from" }, { code: "JYC", note: "Where I grew up" }, { code: "DFW", note: "Where I am now" }];
 const westToEast = [...places].sort((a, b) => a.lon - b.lon);
@@ -925,6 +873,8 @@ export function PlacesMap() {
     const node = root.current;
     if (!running || !node) return;
     const legs = [...node.querySelectorAll<SVGPathElement>("[data-leg]")];
+    const planes = node.querySelectorAll("[data-plane]");
+    const traces = node.querySelectorAll<SVGPathElement>("[data-trace]");
     const lengths = legs.map((leg) => leg.getTotalLength());
     let frame = 0, last = performance.now(), current = -1;
     const tick = (time: number) => {
@@ -934,9 +884,9 @@ export function PlacesMap() {
       while (t > LEGS[index].seconds + LEGS[index].hold) { t -= LEGS[index].seconds + LEGS[index].hold; index++; }
       const progress = Math.min(1, t / LEGS[index].seconds), eased = .5 - Math.cos(progress * Math.PI) / 2;
       const point = legs[index].getPointAtLength(lengths[index] * eased);
-      node.querySelectorAll("[data-plane]").forEach((plane) => plane.setAttribute("transform", `translate(${point.x.toFixed(3)} ${point.y.toFixed(3)})`));
+      planes.forEach((plane) => plane.setAttribute("transform", `translate(${point.x.toFixed(3)} ${point.y.toFixed(3)})`));
       // The trace swaps to the new leg on React's next render, so hold it empty until the plane has actually left.
-      node.querySelectorAll<SVGPathElement>("[data-trace]").forEach((trace) => { trace.style.strokeDasharray = index === current ? `${eased.toFixed(4)} 2` : "0 2"; });
+      traces.forEach((trace) => { trace.style.strokeDasharray = index === current ? `${eased.toFixed(4)} 2` : "0 2"; });
       if (index !== current) { current = index; setActive(index); }
       frame = requestAnimationFrame(tick);
     };
@@ -955,11 +905,6 @@ export function PlacesMap() {
 
   const night = useMemo(() => now === null ? "" : nightMask(now), [now]);
   const lensNight = useMemo(() => DETAILS.map((detail) => now === null ? "" : nightMask(now, detail.dots)), [now]);
-  const hours = now === null ? null : HOUR_LONGITUDES.map((lon) => {
-    const date = new Date(now);
-    const hour = Math.floor((((date.getUTCHours() + date.getUTCMinutes() / 60 + lon / 15) % 24) + 24) % 24);
-    return `${String(hour).padStart(2, "0")}:00`;
-  });
 
   const choose = (next: View) => {
     if (next === view) return;
@@ -1006,23 +951,17 @@ export function PlacesMap() {
     </div>;
   };
 
-  return <div ref={root} className={s.placesMap} data-seen={seen || undefined} data-view={markers.view}>
+  return <div ref={root} className={s.placesMap} data-seen={seen || undefined} data-view={markers.view} data-sound="map" data-unmeasured="">
     <div className={s.mapHeader}>
-      <p className={s.mapCaption} aria-live="polite">{caption}</p>
-      <div className={s.pills} role="group" aria-label="Map view">
+      <h2 className={s.mapCaption} aria-live="polite">{caption}</h2>
+      <Glide role="group" aria-label="Map view">
         {VIEWS.filter((item) => item.id !== "visitors" || presence.available).map((item) =>
           <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => choose(item.id)}>{item.label}</button>)}
-      </div>
+      </Glide>
     </div>
     <div className={s.mapPlate}>
       <svg viewBox={`0 0 ${GRID.cols} ${GRID.rows}`} role="img" aria-label={label}>
         <defs>{DETAILS.map((detail) => <clipPath key={detail.letter} id={`${clipId}-${detail.letter}`}><circle cx={detail.lens.x} cy={detail.lens.y} r={detail.lens.r} /></clipPath>)}</defs>
-        <g className={s.graticule}>
-          {MERIDIANS.map((lon) => { const x = (lon + 180) / 360 * GRID.cols; return <line key={lon} x1={x} x2={x} y1="0" y2={GRID.rows} />; })}
-          <line x1="0" x2={GRID.cols} y1={CANCER} y2={CANCER} strokeDasharray=".8 .8" />
-          <line x1="0" x2={GRID.cols} y1={CAPRICORN} y2={CAPRICORN} strokeDasharray=".8 .8" />
-          <line className={s.equator} x1="0" x2={GRID.cols} y1={EQUATOR} y2={EQUATOR} />
-        </g>
         <Land night={night} />
         <g className={s.visits} data-hidden={markers.view !== "visitors" || undefined} aria-hidden="true">
           {tally?.cells.map((cell, index) => <rect key={`${cell.x},${cell.y}`} x={cell.x + .08} y={cell.y + .08} width=".84" height=".84"
@@ -1049,12 +988,6 @@ export function PlacesMap() {
           </g>)}
         </g>
       </svg>
-      <span className={s.detailLabels} data-hidden={offJourney} aria-hidden="true">
-        {DETAILS.map((detail) => <Fragment key={detail.letter}>
-          <span className={s.detailTag} style={{ left: `${detail.tag.x / GRID.cols * 100}%`, top: `${detail.tag.y / GRID.rows * 100}%` }}>{detail.letter}</span>
-          <span className={s.detailCaption} style={{ left: `${detail.lens.x / GRID.cols * 100}%`, top: `${(detail.lens.y + detail.lens.r + .9) / GRID.rows * 100}%` }}>Detail {detail.letter} · {detail.ratio}</span>
-        </Fragment>)}
-      </span>
       {pins.map((pin, order) => {
         const style = { left: `${pin.x / GRID.cols * 100}%`, top: `${pin.y / GRID.rows * 100}%`, "--in": `${Math.floor(pin.x / GRID.cols * 18) * 18}ms`, "--out": `${order * 14}ms` } as CSSProperties;
         const body = <>
@@ -1070,9 +1003,6 @@ export function PlacesMap() {
             data-here={code === heading || undefined} data-pointing={code === pointing || undefined} aria-pressed={selected === code} aria-label={pin.label} onClick={() => setSelected(code)}>{body}</button>
           : <span key={`${markers.round}-${pin.key}`} className={s.marker} style={style} data-now="" data-leaving={markers.leaving || undefined} role="img" aria-label={pin.label}>{body}</span>;
       })}
-      <div className={s.hourRule} aria-hidden="true">
-        {HOUR_LONGITUDES.map((lon, index) => <span key={lon} style={{ left: `${(lon + 180) / 360 * 100}%` }}>{hours?.[index] ?? "--:00"}</span>)}
-      </div>
     </div>
     <div ref={panel} className={s.mapPanel} style={{ height: panelHeight ?? undefined }}>
       <div>
@@ -1083,10 +1013,11 @@ export function PlacesMap() {
             <p className={s.lastVisitor}>{lastVisitor && now
               ? <>Last visitor · {lastVisitor.city}{lastVisitor.country ? `, ${lastVisitor.country}` : ""} · {ago(lastVisitor.at, now)}</>
               : "Counting every visit, by city and country"}</p>
-            <div className={s.pills} role="group" aria-label="Time range">
+            {!tallies[range] && <ThinkingOrb state="searching" size={20} theme="light" aria-label="Counting visits" />}
+            <Glide role="group" aria-label="Time range">
               <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}>All time</button>
               <button type="button" aria-pressed={range === "day"} onClick={() => setRange("day")}>24 h</button>
-            </div>
+            </Glide>
           </div>
           {tally && (tally.total > 0
             ? <>

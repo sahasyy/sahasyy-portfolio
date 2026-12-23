@@ -1,0 +1,41 @@
+import { experiences, projects } from "./portfolio-data";
+import l from "./ledger.module.css";
+
+export type Entry = {
+  id: string; title: string; line: string; meta: string;
+  paragraphs: string[]; tools?: string[]; links: { label: string; href: string }[];
+};
+
+/** Where I have worked and what I have run, newest first. */
+export const EXPERIENCE: Entry[] = experiences.map((item) => ({
+  id: item.id, title: item.title, line: item.role, meta: item.dates.replace(" - ", " to "),
+  paragraphs: item.paragraphs, links: item.links,
+}));
+
+/** What I have built. */
+export const PROJECTS: Entry[] = projects.map((item) => ({
+  id: item.id, title: item.title, line: item.description, meta: item.award.replace(" / ", ", "),
+  paragraphs: item.paragraphs, tools: item.tech.split(" / "), links: item.links,
+}));
+
+/**
+ * A list of rows that each open in place: the name and one line are always showing, the rest is a click away. They are
+ * plain disclosure elements sharing a name, so opening one closes the last, and it all works before any script runs.
+ * A row's id is `<list>-<entry>`, which is also its address: /#experience-tmobile opens that row.
+ */
+export default function Ledger({ name, entries }: { name: string; entries: Entry[] }) {
+  return <div className={l.ledger}>
+    {entries.map((entry) => <details key={entry.id} id={`${name}-${entry.id}`} name={name} className={l.row}>
+      <summary>
+        <b>{entry.title}</b>
+        <span className={l.meta}>{entry.meta}</span>
+        <span className={l.line}>{entry.line}</span>
+      </summary>
+      <div className={l.more}>
+        {entry.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        {entry.tools && <p className={l.tools}>{entry.tools.join(", ")}</p>}
+        {entry.links.length > 0 && <p className={l.links}>{entry.links.map((link) => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}</a>)}</p>}
+      </div>
+    </details>)}
+  </div>;
+}

@@ -1,0 +1,25 @@
+/* Projects and Experience: a name and one line, with the award or the dates across from it. The rest opens in place. */
+.row { border-bottom: 1px solid var(--line); }
+.row summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; padding: 22px 0; cursor: pointer; list-style: none; }
+.row summary::-webkit-details-marker { display: none; }
+.row b { font-weight: 560; color: var(--ink); }
+.line { grid-column: 1 / -1; color: var(--muted); text-wrap: pretty; }
+.meta { white-space: nowrap; color: var(--muted); }
+.row:not([open]) summary:hover .line, .row:not([open]) summary:hover .meta { color: var(--ink); }
+.line, .meta { transition: color .18s; }
+
+.more { max-width: 36em; padding: 2px 0 32px; }
+.more p { color: var(--ink); text-wrap: pretty; }
+.more .tools { color: var(--muted); }
+.more p + p { margin-top: 14px; }
+.row[open] .more { animation: open .35s var(--ease-out) both; }
+.links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.links a { text-decoration: underline; text-decoration-color: var(--faint); text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.links a:hover { text-decoration-color: var(--ink); }
+@keyframes open { from { opacity: 0; translate: 0 -4px; } }
+
+@media (max-width: 620px) {
+  .row summary { grid-template-columns: minmax(0, 1fr); padding: 18px 0; }
+  .meta { grid-row: 3; white-space: normal; }
+}
+@media (prefers-reduced-motion: reduce) { .row[open] .more { animation: none; } }

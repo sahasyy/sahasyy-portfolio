@@ -9,6 +9,23 @@
   font-weight: 100 900;
   font-display: swap;
 }
+/* The palette, for every page. Paper and ink do the work. Fox is the one hot colour: a small part of each object and
+   never a ground. The six quiet ones are dusty and papery (chroma under 0.1), in a light band (cheek, butter, sky) and
+   a deeper one (clay, moss, dusk), so any object can wear one of each. The brand sheet at /brand shows them whole. */
+:root {
+  --paper: oklch(0.972 0.013 85);
+  --sheet: oklch(0.992 0.006 85);                   /* a whiter paper, for what is laid on the page: cards, glass, the dialog */
+  --shade: oklch(0.938 0.021 82);
+  --ink: oklch(0.215 0.012 60);
+  --fox: oklch(0.69 0.185 46);
+  --fox-deep: oklch(0.54 0.16 42);                  /* fox, dark enough to read as text on paper */
+  --cheek: oklch(0.905 0.05 62);
+  --sky: oklch(0.845 0.055 235);
+  --dusk: oklch(0.56 0.095 275);
+  --moss: oklch(0.66 0.085 135);
+  --butter: oklch(0.905 0.085 95);
+  --clay: oklch(0.765 0.075 25);
+}
 * { box-sizing: border-box; }
 html {
   scroll-behavior: smooth;
@@ -16,15 +33,15 @@ html {
   -webkit-text-size-adjust: 100%;
   overscroll-behavior: none;
 }
-body { margin: 0; background: #fff; color: #191b20; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: #fff; color: #111; -webkit-font-smoothing: antialiased; }
 button, input, select, textarea { font: inherit; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:disabled { cursor: default; }
 img, svg { max-width: 100%; }
 a { color: inherit; }
-::selection { background: #c6d5ff; color: #141821; }
-:focus-visible { outline: 2px solid #3666f6; outline-offset: 5px; }
+::selection { background: #e6e6e6; color: #111; }
+:focus-visible { outline: 2px solid #1e1814; outline-offset: 5px; }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

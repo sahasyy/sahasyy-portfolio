@@ -1,8 +1,8 @@
 /* Place tooltip: a dark card with the photo printed into it */
 .geo { position: relative; text-decoration: underline dotted #8b909a; text-underline-offset: 3px; letter-spacing: .01em; cursor: help; white-space: nowrap; }
 .geo:focus-visible { outline-offset: 3px; border-radius: 2px; }
-.geo::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 3px); z-index: 5; width: 1px; height: 6px; background: #0a0c10; opacity: 0; translate: -50% 3px; pointer-events: none; filter: url(#pencil); transition: opacity .14s, translate .14s; }
-.geoCard { position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 5; display: grid; gap: 5px; width: 176px; padding: 6px; border-radius: 5px; background: #0a0c10; color: #fff; text-align: center; font: 10.5px/1.2 var(--font-mono), monospace; letter-spacing: .04em; font-variant-numeric: tabular-nums; opacity: 0; translate: calc(-50% + var(--nudge, 0px)) 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
+.geo::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 3px); z-index: 5; width: 1px; height: 6px; background: #0a0c10; opacity: 0; translate: -50% 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
+.geoCard { position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 5; display: grid; gap: 5px; width: 176px; padding: 6px; border-radius: 5px; background: #0a0c10; color: #fff; text-align: center; font: 12px/1.2 var(--font-mono), monospace; letter-spacing: .04em; font-variant-numeric: tabular-nums; opacity: 0; translate: calc(-50% + var(--nudge, 0px)) 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
 .geo[data-placement="below"]::before { bottom: auto; top: calc(100% + 3px); translate: -50% -3px; }
 .geo[data-placement="below"] .geoCard { bottom: auto; top: calc(100% + 9px); translate: calc(-50% + var(--nudge, 0px)) -3px; }
 .geo:is(:hover, :focus-visible)::before { opacity: 1; translate: -50% 0; }
@@ -13,16 +13,38 @@
 .geoPicture canvas[data-printing] { opacity: 1; }
 .geoPicture::before, .geoPicture::after { content: ""; position: absolute; z-index: 1; background: #fff; opacity: .55; pointer-events: none; }
 .geoPicture::before { top: 0; bottom: 0; left: calc(50% - .5px); width: 1px; }
-.geoPicture::after { left: 0; top: calc(50% - .5px); width: 164px; height: 1px; filter: url(#pencil); }
+.geoPicture::after { left: 0; top: calc(50% - .5px); width: 164px; height: 1px; }
 .geoCoordinates { padding: 1px 0; }
 
 /* Polaroid board: full-bleed, above the text block */
-.photoWall { position: relative; z-index: 2; width: 100%; pointer-events: none; }
+.photoWall { position: relative; z-index: 2; width: 100%; pointer-events: none; aspect-ratio: 1.25; }
+@media (max-width: 827px) { .photoWall { aspect-ratio: .72; } }
+@media (max-width: 577px) { .photoWall { aspect-ratio: .32; } }
 .prints { position: absolute; inset: 0; margin: 0; padding: 0; list-style: none; }
 .print { --l: 0; --mx: 50%; --my: 50%; --shade: 180deg; --shaded: 0; position: absolute; left: 0; top: 0; pointer-events: auto; cursor: grab; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transform-style: preserve-3d; transform-origin: 50% 50%; translate: 0 0; transition: translate .26s cubic-bezier(.3,.7,.2,1); }
 .print[data-held] { cursor: grabbing; transition: none; }
 .print:focus-visible { outline-offset: 4px; }
-.halo { position: absolute; inset: -22px; border-radius: 18px; pointer-events: none; background: radial-gradient(closest-side, rgba(255,255,255,.9), rgba(255,255,255,0)), radial-gradient(farthest-side, rgba(46,111,255,.16), rgba(46,111,255,0) 70%); filter: blur(6px); opacity: var(--l); transform: scale(calc(.92 + .1 * var(--l))); }
+.print[data-print="tape"]::after {
+  content: ""; position: absolute; left: 30%; width: 40%; height: 11%; top: -5%; rotate: -7deg;
+  background: repeating-linear-gradient(90deg, #efe3bb90 0 1px, transparent 1px 3px), #e3ce9daa;
+  clip-path: polygon(1% 0,100% 0,97% 27%,100% 50%,98% 80%,100% 99%,0 100%,3% 60%,0 30%);
+}
+.print[data-print="film"] .paper { background: #242020; }
+.print[data-print="film"] .caption { color: #fff1cd; }
+.print[data-print="film"] .paper::before {
+  content: ""; position: absolute; top: 2%; left: 4%; width: 92%; height: 3%;
+  background: repeating-linear-gradient(90deg, #fff4de 0 3%, transparent 3% 7%);
+}
+.postmark {
+  position: absolute; right: -4%; top: -5%; width: 24%; aspect-ratio: 1; display: grid; place-items: center;
+  font: 400 12px var(--font-mono), monospace; rotate: 16deg; color: #992d10; background: #ffedc9;
+  border: 3px double; border-radius: 50%; pointer-events: none;
+}
+.scribble { position: absolute; width: 32%; right: -6%; bottom: 11%; color: var(--butter); rotate: -15deg; pointer-events: none; }
+.print[data-print="sketch"] .window img { scale: 1.13; }
+.print[data-print="stamp"] .window img { object-position: 55% center; }
+@media (max-width: 400px) { .postmark { font-size: 10px; width: 27%; } }
+.halo { position: absolute; inset: -22px; border-radius: 18px; pointer-events: none; background: radial-gradient(closest-side, color-mix(in oklch, var(--paper) 92%, transparent), transparent), radial-gradient(farthest-side, color-mix(in oklch, var(--fox) 18%, transparent), transparent 70%); filter: blur(6px); opacity: var(--l); transform: scale(calc(.92 + .1 * var(--l))); }
 .paper {
   position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: var(--border) var(--border) 0; border-radius: 2px;
   /* Warm fractal grain over a faint top-lit gradient. */
@@ -38,7 +60,7 @@
 /* Print stock instead of an image filter: warm light from the top right, a cool lift in the shadows, a vignette. */
 .window::before { background: radial-gradient(110% 80% at 100% 0, rgba(255,170,100,.14), transparent 55%), radial-gradient(80% 70% at 0 100%, rgba(90,160,255,.08), transparent 55%) rgba(60,50,42,.06); box-shadow: inset 0 0 0 1px rgba(30,24,14,.12), inset 0 0 22px rgba(30,24,14,.16); }
 .window::after { background: linear-gradient(var(--shade), rgba(255,255,255,.16) 0, transparent 40%, rgba(10,12,16,.28) 100%); opacity: var(--shaded); }
-.caption { flex: 1; display: flex; align-items: center; min-width: 0; padding: 0 8px 2px 10px; overflow: visible; font-family: var(--font-hand), cursive; font-size: calc(var(--strip) * .34); line-height: 1; color: rgba(34,36,44,.78); text-align: left; }
+.caption { flex: 1; display: flex; align-items: center; min-width: 0; padding: 0 8px 2px 10px; overflow: visible; font-family: var(--font-hand), cursive; font-size: max(13px, calc(var(--strip) * .41)); line-height: 1; color: rgba(34,36,44,.9); text-align: left; }
 .caption > span { display: inline-block; white-space: nowrap; transform: rotate(var(--slant)) scale(var(--fit, 1)); transform-origin: 12px 50%; }
 .sheen, .gloss { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
 .sheen { background: radial-gradient(farthest-corner at var(--mx) var(--my), rgba(255,255,255,.5), rgba(255,255,255,.12) 30%, transparent 60%), linear-gradient(var(--shade), transparent 30%, rgba(10,12,16,.18)); opacity: calc(.55 * var(--l) + .45 * var(--shaded)); }
@@ -47,56 +69,48 @@
 @media (prefers-reduced-motion: reduce) { .gloss { display: none; } }
 
 /* Places map: a dot grid of the world with tonight's half shaded */
-.placesMap { --map-ink: #0a0c10; min-width: 0; align-self: center; color: var(--map-ink); }
-.mapHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 23px; }
-.mapCaption { margin: 0; font: 11px/1.5 var(--font-mono), monospace; color: rgba(10,12,16,.5); }
-.pills { display: flex; gap: 2px; padding: 2px; border: 1px solid #e4e6ea; border-radius: 999px; }
-.pills button { padding: 3px 8px; border: 0; border-radius: 999px; background: transparent; color: rgba(10,12,16,.55); font: 9px/1.2 var(--font-mono), monospace; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; transition: background-color .14s, color .14s; }
-.pills button:hover { color: var(--map-ink); }
-.pills button[aria-pressed="true"] { background: var(--map-ink); color: #fff; }
-
-.mapPlate { position: relative; margin-bottom: 3.4375%; }
+.placesMap { --map-ink: var(--ink); min-width: 0; align-self: center; color: var(--map-ink); }
+.mapHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
+.mapCaption { margin: 0; font: var(--heading); color: var(--map-ink); }
+.mapPlate { position: relative; }
 .mapPlate > svg { display: block; width: 100%; height: auto; overflow: visible; }
 .graticule line { stroke: rgba(10,12,16,.07); stroke-width: .12; }
 .graticule .equator { stroke: rgba(10,12,16,.14); }
-.land rect { fill: rgba(10,12,16,.28); transition: fill .8s; }
-.land rect[data-night] { fill: rgba(46,111,255,.22); }
-.hourRule { position: absolute; left: 0; right: 0; top: calc(100% + 8px); height: 9px; font: 8.9px/1 var(--font-mono), monospace; letter-spacing: .06em; color: rgba(10,12,16,.45); font-variant-numeric: tabular-nums; }
-.hourRule > span { position: absolute; top: 0; translate: -50% 0; white-space: nowrap; }
-.hourRule > span:first-child { translate: none; }
+.land rect { fill: rgba(17,17,17,.2); transition: fill .8s; }
+.land rect[data-night] { fill: rgba(17,17,17,.4); }
 
 .marker { position: absolute; z-index: 1; width: 13.5px; height: 13.5px; padding: 0; border: 0; background: none; translate: -50% -50%; cursor: pointer; }
 .marker:focus-visible { outline-offset: 2px; border-radius: 2px; }
 .markerBody { position: absolute; inset: 0; display: grid; place-items: center; }
 .markerBody > i { grid-area: 1 / 1; display: block; }
 .markerDot { width: 4.5px; height: 4.5px; background: var(--map-ink); transition: scale .16s, background-color .4s; }
-.marker[data-now] .markerDot { width: 4.2px; height: 4.2px; background: #18b060; }
+.marker[data-now] .markerDot { width: 4.2px; height: 4.2px; background: var(--fox); }
 .ring, .pulse { width: 12.7px; height: 12.7px; }
-.ring { border: 1.5px solid #18b060; }
-.pulse { border: 1px solid #18b060; opacity: 0; animation: pulse 2.4s cubic-bezier(.2,.6,.3,1) infinite; }
+.ring { border: 1.5px solid var(--fox); }
+.pulse { border: 1px solid var(--fox); opacity: 0; animation: pulse 2.4s cubic-bezier(.2,.6,.3,1) infinite; }
 .pulse + .pulse { animation-delay: .8s; }
 .marker:hover .markerDot, .marker[aria-pressed="true"] .markerDot { scale: 1.8; }
 .placesMap:not([data-seen]) .markerBody { scale: 0; }
 .placesMap[data-seen] .markerBody { animation: markerIn .4s cubic-bezier(.3,.7,.2,1) var(--in) backwards; }
 .marker[data-leaving] { pointer-events: none; }
 .marker[data-leaving] .markerBody { scale: 0; transition: scale .3s cubic-bezier(.4,0,.8,.6) var(--out); }
-.markerTip { position: absolute; left: 50%; top: 50%; padding: 4px 8px 5px; border-radius: 4px; background: var(--map-ink); color: #fff; font: 10.5px/1.2 var(--font-mono), monospace; letter-spacing: .04em; white-space: nowrap; translate: -50% calc(-100% - 6px); opacity: 0; pointer-events: none; transition: opacity .14s, translate .14s; }
+.markerTip { position: absolute; left: 50%; top: 50%; padding: 6px 11px 7px; border-radius: 8px; background: var(--map-ink); color: #fff; font: 500 14px/1.2 var(--font-sans), sans-serif; white-space: nowrap; translate: -50% calc(-100% - 6px); opacity: 0; pointer-events: none; transition: opacity .14s, translate .14s; }
 .markerTip::after { content: ""; position: absolute; top: 100%; left: calc(50% - .5px); width: 1px; height: 6px; background: var(--map-ink); }
 /* One `translate` (not transform + translate): the CSS minifier folds the pair into a single transform. */
 .marker:is(:hover, :focus-visible) .markerTip { opacity: 1; translate: -50% calc(-100% - 10px); }
-.register { display: grid; gap: 5px; margin: 20px 0 0; padding: 0; list-style: none; }
-.register button { display: flex; align-items: baseline; gap: 8px; width: 100%; padding: 0; border: 0; background: none; color: rgba(10,12,16,.6); font: 10.5px/1.5 var(--font-mono), monospace; letter-spacing: .04em; text-align: left; transition: color .14s; }
+.register { display: grid; gap: 2px; margin: 20px 0 0; padding: 0; list-style: none; }
+.register button { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 6px 0; border: 0; background: none; color: var(--muted); font: 17px/1.5 var(--font-sans), sans-serif; text-align: left; transition: color .14s; }
 .register button:hover, .register button[aria-pressed="true"] { color: var(--map-ink); }
-.code { opacity: .55; font-variant-numeric: tabular-nums; }
-.name { text-transform: uppercase; white-space: nowrap; }
-.leader { flex: 1; align-self: center; min-width: 12px; height: 1px; margin-top: 2px; background: repeating-linear-gradient(to right, rgba(10,12,16,.3) 0 1px, transparent 1px 3px); }
+.code { display: none; }
+.name { white-space: nowrap; color: var(--map-ink); }
+.leader { flex: 1; min-width: 12px; }
 .placeNote { margin-left: auto; text-align: right; white-space: nowrap; }
 .placesMap[data-seen] .register li { animation: rowIn .32s cubic-bezier(.3,.7,.2,1) var(--row) backwards; }
 .placesMap:not([data-seen]) .register li { opacity: 0; }
 @keyframes markerIn { from { scale: 0; } }
 @keyframes pulse { from { scale: 1; opacity: .9; } to { scale: 2.6; opacity: 0; } }
 @keyframes rowIn { from { opacity: 0; translate: 0 4px; } }
-@media (max-width: 899px) { .mapCaption { font-size: 10px; } }
+@media (max-width: 620px) { .register button { gap: 8px; font-size: 16px; } }
 
 .pencilTrail { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 60; pointer-events: none; font-family: var(--font-mono), monospace; }
 
@@ -111,62 +125,59 @@
 }
 
 /* The journey: every move as a dotted arc. The leg being flown brightens, and a solid trace follows the plane along it. */
-.mapHeader { margin-bottom: 20px; }
+.mapHeader { margin-bottom: 32px; }
+.mapHeader > div { margin-right: -15px; }
+@media (max-width: 620px) { .mapHeader { flex-direction: column; align-items: flex-start; } .mapHeader > div { margin: 0 0 0 -11px; } }
 .routes { transition: opacity .5s ease .45s; }
 .placesMap:not([data-seen]) .routes, .routes[data-hidden] { opacity: 0; transition-delay: 0s; }
-.route { fill: none; stroke: #2e6fff; stroke-width: .42; stroke-linecap: round; stroke-dasharray: .01 1.16; opacity: .36; transition: opacity .6s ease; }
+.route { fill: none; stroke: var(--fox); stroke-width: .42; stroke-linecap: round; stroke-dasharray: .01 1.16; opacity: .36; transition: opacity .6s ease; }
 .route[data-active] { opacity: .95; }
-.trace { fill: none; stroke: #2e6fff; stroke-linecap: round; stroke-dasharray: 0 2; opacity: .5; }
-.plane { fill: #2e6fff; }
+.trace { fill: none; stroke: var(--fox); stroke-linecap: round; stroke-dasharray: 0 2; opacity: .5; }
+.plane { fill: var(--fox); }
 .stops rect { fill: var(--map-ink); }
 
 /* Detail views: a chain-line callout on the map, a leader, and the enlargement on its own paper with a drawn rim. */
 .callout, .calloutLeader, .lensRim { fill: none; stroke: rgba(10,12,16,.5); stroke-width: .12; }
 .callout { stroke-dasharray: 1.4 .45 .2 .45; }
 .lensRim { stroke-width: .14; stroke-dasharray: 1; stroke-dashoffset: 1; }
-.lensPaper { fill: #fff; }
+.lensPaper { fill: var(--sheet); }
 .lensGrid { stroke: rgba(10,12,16,.08); }
 .detail :is(.callout, .calloutLeader, .lensPaper) { transition: opacity .6s ease; }
 .placesMap:not([data-seen]) .detail :is(.callout, .calloutLeader) { opacity: 0; }
 .placesMap[data-seen] .details:not([data-hidden]) .lensRim { stroke-dashoffset: 0; transition: stroke-dashoffset 1.4s cubic-bezier(.3,.6,.3,1) .2s; }
-.detailLabels > span { position: absolute; font: 8.9px/1 var(--font-mono), monospace; letter-spacing: .08em; text-transform: uppercase; white-space: nowrap; color: rgba(10,12,16,.45); translate: -50% -50%; pointer-events: none; transition: opacity .6s ease .6s; }
-.detailLabels > .detailCaption { translate: -50% 0; }
-.placesMap:not([data-seen]) .detailLabels > span { opacity: 0; transition-delay: 0s; }
-@media (max-width: 620px) { .detailLabels { display: none; } }
-.detailLabels[data-hidden] > span { opacity: 0; transition-delay: 0s; }
 @media (prefers-reduced-motion: reduce) { .placesMap .lensRim { stroke-dashoffset: 0; transition: none; } }
 
 /* Where the plane is headed lights up, on the map and in the register; pointing at a row raises its marker's label. */
-.marker[data-here]:not([data-now]) .markerDot { background: #2e6fff; }
+.marker[data-here]:not([data-now]) .markerDot { background: var(--fox); }
 .marker[data-pointing] .markerDot { scale: 1.8; }
 .marker[data-pointing] .markerTip { opacity: 1; translate: -50% calc(-100% - 10px); }
 .register button .code { transition: color .4s, opacity .4s; }
-.register button[data-here] .code { color: #2e6fff; opacity: 1; }
+.register button[data-here] .code { color: var(--fox-deep); opacity: 1; }
 
 /* Views: the plain map, the journey (routes, stops, detail views) and the visitors, each fading in on its own. */
 .stops, .details, .visits { transition: opacity .45s ease; }
 .stops[data-hidden], .details[data-hidden] { opacity: 0; pointer-events: none; }
-.placesMap[data-view="visitors"] .land rect { fill: rgba(10,12,16,.17); }
-.placesMap[data-view="visitors"] .land rect[data-night] { fill: rgba(46,111,255,.14); }
-.visits rect { fill: #2e6fff; opacity: var(--heat); transform-box: fill-box; transform-origin: center; transition: scale .45s cubic-bezier(.3,.7,.2,1) var(--in), opacity .45s ease var(--in); }
+.placesMap[data-view="visitors"] .land rect { fill: rgba(17,17,17,.14); }
+.placesMap[data-view="visitors"] .land rect[data-night] { fill: rgba(17,17,17,.24); }
+.visits rect { fill: var(--fox); opacity: var(--heat); transform-box: fill-box; transform-origin: center; transition: scale .45s cubic-bezier(.3,.7,.2,1) var(--in), opacity .45s ease var(--in); }
 .visits[data-hidden] rect { scale: 0; opacity: 0; transition-delay: 0s; }
 
 /* Under the map: its box eases between the lists' heights instead of jumping. */
-.mapPanel { margin-top: 20px; overflow: hidden; transition: height .45s cubic-bezier(.3,.7,.2,1); }
+.mapPanel { margin-top: 28px; overflow: hidden; transition: height .45s cubic-bezier(.3,.7,.2,1); }
 .mapPanel .register { margin-top: 0; }
-.visitors { display: grid; gap: 14px; transition: opacity .3s ease; }
+.visitors { display: grid; gap: 18px; transition: opacity .3s ease; }
 .visitors[data-loading] { opacity: .55; }
 .visitorsHead { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.lastVisitor { display: flex; align-items: center; gap: 8px; margin: 0; font: 10.5px/1.5 var(--font-mono), monospace; letter-spacing: .04em; text-transform: uppercase; color: rgba(10,12,16,.6); }
+.lastVisitor { display: flex; align-items: center; gap: 10px; margin: 0; font: 15.5px/1.5 var(--font-sans), sans-serif; color: rgba(10,12,16,.66); }
 .lastVisitor::before { content: ""; flex-shrink: 0; width: 6px; height: 6px; border: 1px solid currentColor; rotate: 45deg; }
-.visitorsTotal { margin: 0; font: 10.5px/1.5 var(--font-mono), monospace; letter-spacing: .04em; color: rgba(10,12,16,.45); }
-.rankings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 40px; }
-.rankingTitle { margin: 0 0 6px; font: 9px/1.2 var(--font-mono), monospace; letter-spacing: .1em; text-transform: uppercase; color: rgba(10,12,16,.4); }
-.ranking ol { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
-.ranking li { display: flex; align-items: baseline; gap: 8px; font: 10.5px/1.5 var(--font-mono), monospace; letter-spacing: .04em; color: rgba(10,12,16,.7); animation: rowIn .32s cubic-bezier(.3,.7,.2,1) var(--row) backwards; }
+.visitorsTotal { margin: 0; font: 15.5px/1.5 var(--font-sans), sans-serif; color: rgba(10,12,16,.55); }
+.rankings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 56px; }
+.rankingTitle { margin: 0 0 8px; font: 500 15.5px/1.3 var(--font-sans), sans-serif; color: var(--map-ink); }
+.ranking ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ranking li { display: flex; align-items: baseline; gap: 10px; font: 13.5px/1.5 var(--font-mono), monospace; letter-spacing: .04em; color: rgba(10,12,16,.7); animation: rowIn .32s cubic-bezier(.3,.7,.2,1) var(--row) backwards; }
 .ranking .name { overflow: hidden; text-overflow: ellipsis; }
-.bar { position: relative; flex-shrink: 0; align-self: center; width: 44px; height: 2px; background: rgba(10,12,16,.08); }
-.bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 100%); background: #2e6fff; transform-origin: left; animation: barIn .6s cubic-bezier(.3,.7,.2,1) calc(var(--row) + 120ms) backwards; }
+.bar { position: relative; flex-shrink: 0; align-self: center; width: 56px; height: 3px; border-radius: 2px; background: rgba(10,12,16,.08); overflow: hidden; }
+.bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 100%); background: var(--fox); transform-origin: left; animation: barIn .6s cubic-bezier(.3,.7,.2,1) calc(var(--row) + 120ms) backwards; }
 .count { min-width: 3ch; text-align: right; color: var(--map-ink); }
 @keyframes barIn { from { scale: 0 1; } }
 @media (max-width: 620px) {
