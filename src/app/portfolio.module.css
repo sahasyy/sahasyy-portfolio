@@ -1,11 +1,12 @@
 /*
- * The page: white, one column, one text size, black and grey. Allo for reading, Ndot for the name. The only colour is
- * the marker on the map.
+ * The page: white, one column, one text size. Allo for reading, Ndot for the name. The colour lives in what is drawn in
+ * dots, the name and the headshot in the opening's own light (Lit.tsx) and the map beside them. What is read stays black and
+ * grey: a link has its blue in the line under it, and orange is kept for the few things to notice (where I live, a first prize).
  */
 .site {
   --paper: #fff; --sheet: #fff; --shade: #f4f4f4;
-  --ink: #111; --muted: #666; --faint: #c9c9c9; --line: #ebebeb; --pill: #f0f0f0;
-  --fox-deep: #111;
+  --ink: #111; --muted: #666; --line: #e8e9f2; --pill: #eceefe;
+  --blue: #3b45e0; --blue-deep: #181a5e; --fox: #ff7a2e; --fox-deep: #c84600;
   --column: min(880px, calc(100% - 48px));
   --heading: 560 18px/1.4 var(--font-sans), sans-serif;
   --ease-out: cubic-bezier(.2, .8, .2, 1);
@@ -25,7 +26,8 @@
 :where(.site) :where(h1, h2, p) { margin: 0; }
 .site a { text-decoration: none; }
 :where(.site) button { color: inherit; }
-.site :focus-visible { outline-color: var(--ink); }
+.site :focus-visible { outline-color: var(--blue); }
+.site ::selection { background: #d9dcfd; }
 .site section { scroll-margin-top: 96px; }
 .container { position: relative; width: var(--column); margin-inline: auto; }
 /* Said aloud, not shown: the tab already says it. */
@@ -36,14 +38,14 @@
 .topbar { position: sticky; top: 0; z-index: 50; background: var(--paper); }
 .navigation { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 80px; }
 .navigation nav { margin-right: -15px; }
-.brand { font: 400 23px/1 var(--font-dot), monospace; white-space: nowrap; }
+.brand { font: 400 31px/1.2 var(--font-dot), monospace; white-space: nowrap; }
 
 /* A paragraph on the left, the headshot on the right. The square's share of the column sets its dots to the map's size. */
 .identity { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--share) * 100%); align-items: center; padding: 72px 0 128px; }
 .words { padding-right: 56px; }
 .bio { font-size: 19px; line-height: 1.68; color: var(--muted); text-wrap: pretty; }
-.bio a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--faint); text-decoration-thickness: 1px; text-underline-offset: .22em; transition: text-decoration-color .18s; }
-.bio a:hover { text-decoration-color: var(--ink); }
+.bio a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: .22em; transition: color .18s; }
+.bio a:hover { color: var(--blue); }
 
 /*
  * Projects and Experience. All three tabs are in the page, and the address picks the one that shows: a list when the
@@ -57,14 +59,14 @@
 
 .links { display: flex; gap: 24px; margin-top: 28px; }
 .links a { color: var(--muted); transition: color .18s; }
-.links a:hover { color: var(--ink); }
+.links a:hover { color: var(--blue); }
 
 @media (max-width: 720px) {
   .site { --column: calc(100% - 40px); font-size: 17px; }
   .navigation { height: 68px; }
   .navigation nav { margin-right: -11px; }
-  .brand { font-size: 21px; }
-  .brand span { display: none; }
+  .brand { font-size: 27px; }
+  .last { display: none; }
   .identity { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 28px 0 80px; }
   .face { grid-row: 1; width: calc(var(--share) * 100%); }
   .words { padding-right: 0; }
@@ -72,7 +74,8 @@
   .panel { padding-top: 20px; }
   .site { padding-bottom: 80px; }
 }
-@media (max-width: 359px) { .navigation { gap: 8px; } .navigation nav { margin-right: -7px; } }
+@media (max-width: 379px) { .brand { font-size: 23px; } }
+@media (max-width: 359px) { .navigation { gap: 8px; } .brand { font-size: 21px; } .navigation nav { margin-right: -7px; } }
 @media (prefers-reduced-motion: reduce) { .panel:is(:target, :has(:target)) { animation: none; } }
 @media print {
   .skipLink, .topbar nav { display: none; }

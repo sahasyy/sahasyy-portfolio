@@ -10,24 +10,16 @@ import { NOISE } from "./shader";
  * come to between them, so they run into one another and none has an outline. Where they start and how each one wanders
  * comes from `u_seed`, which is different on every visit.
  */
-export const SCENE = `${NOISE}
+const LIGHT = `${NOISE}
 uniform vec2 u_size;
 uniform float u_time;    // time, for the field
-uniform float u_turn;    // how far round the lights in the cloud have run, in radians
-uniform vec3 u_cloud;    // where it is from the middle, and how big, against the screen's shorter side
-uniform float u_age;     // seconds since it began to show
-uniform float u_show;    // 0 to 1, how much of it is there
-uniform float u_fill;    // the screen filling in behind it
-uniform float u_field;   // the cloud giving way to the field
-uniform float u_swirl;   // how far the music has thrown the field round, in radians
-uniform float u_home;    // 0 to 1, the field being drawn back in to the cloud
+uniform float u_swirl;   // how far the field has been thrown round, in radians
 uniform float u_seed;    // this visit's own number
 uniform float u_way;     // 1 or -1, which way round things go this time
 
 const vec3 BLUE = vec3(.302, .335, .930), DEEP = vec3(.190, .188, .822), ROYAL = vec3(.265, .345, .930);
 const vec3 SKY = vec3(.435, .640, .960), LILAC = vec3(.485, .505, .935), AQUA = vec3(.610, .800, .985), DAY = vec3(.390, .555, .965);
 const vec3 ORCHID = vec3(.660, .440, .860), ROSE = vec3(.955, .520, .600), FOX = vec3(1., .590, .300), PEACH = vec3(1., .760, .530);
-const float GRAIN = .055;
 
 vec2 turned(vec2 p, float a) { float c = cos(a), s = sin(a); return vec2(c * p.x + s * p.y, c * p.y - s * p.x); }
 
@@ -47,6 +39,45 @@ vec3 warmed(vec3 c, float w) {
   c = mix(c, ORCHID, smoothstep(.0, .55, w)); c = mix(c, ROSE, smoothstep(.20, .78, w));
   c = mix(c, FOX, smoothstep(.42, .98, w)); return mix(c, PEACH, .7 * smoothstep(.74, 1.05, w));
 }
+
+// Where one of the field's lights has got to: riding round with the rest, and in and out through the middle at its own pace.
+vec2 roam(float i, float far, float swing) {
+  float t = u_time, a = 6.283 * (i / 6. + own(8.) + .10 * own(i + 10.)) + t * (.28 + .26 * own(i + 20.));
+  return (far + swing * sin(t * (.66 + .44 * own(i + 30.)) + 6.3 * own(i + 40.))) * vec2(cos(a), sin(a));
+}
+// 'hush' is 1 where there is writing over the middle of it, 'near' how far out the warm light rides, 1 being by the edge,
+// and 'brisk' from 0 to 1 how much shorter the way from blue to orange is, so that less of it is purple and pink.
+vec3 field(vec2 p, float hush, float near, float brisk) {
+  vec2 edge = .5 * sqrt(u_size / min(u_size.x, u_size.y)), seen = bent(p, u_time, .115), mid = mix(p, seen, .25) * vec2(1.35, 2.55);
+  // White has to be readable on it wherever things have drifted: behind the writing the warm one holds back, and the pale
+  // blue is a shade deeper there. Nothing is dimmed, which would turn the orange brown.
+  float quiet = hush * exp(-pow(dot(mid, mid), 1.5)), loud = 1. - .35 * quiet;
+  // The warm one goes round by the edge of the screen, whatever its shape, and wider at the sides, where the lines end: so it
+  // is never out of sight, and stays clear of the writing by where it goes rather than by being cut out round it.
+  // A second, smaller one trails behind it by more and less, which draws it out along the edge and leaves it no even side.
+  float round = 6.283 * own(9.) + u_swirl + u_way * u_time * .12, trail = round - u_way * (.62 + .30 * sin(u_time * .55 + 6.3 * own(51.)));
+  vec2 orbit = near * vec2(1.36, 1.24) * edge, wide = mix(edge, vec2(.5), .4), from = seen + .23 * sin(seen.yx * vec2(3.4, 5.2) + u_time * vec2(.52, -.46) + 6.3 * vec2(own(52.), own(53.)));
+  float warm = 1.35 * say((from - (1. + .07 * sin(u_time * .7 + 6.3 * own(50.))) * orbit * vec2(cos(round), sin(round))) / wide, .96);
+  warm = (1. - .92 * quiet) * (warm + .80 * say((from - 1.06 * orbit * vec2(cos(trail), sin(trail))) / wide, .80));
+
+  p = turned(p, u_swirl); p.y *= u_way; p = bent(p, u_time, .115);
+  float n0 = .16 + .22 * quiet, n1 = say(p - roam(0., .46, .34), .45), n2 = say(p - roam(3., .50, .36), .43), n3 = .9 * say(p - roam(5., .52, .32), .42);
+  float n4 = loud * say(p - roam(1., .54, .32), .46), n5 = loud * .8 * say(p - roam(4., .56, .32), .42), n6 = loud * .9 * say(p - roam(2., .52, .34), .44);
+  float cool = n0 + n1 + n2 + n3 + n4 + n5 + n6;
+  vec3 c = (n0 * BLUE + n1 * DEEP + n2 * DEEP + n3 * ROYAL + (n4 + n5) * mix(SKY, DAY, min(1., quiet * 1.6)) + n6 * LILAC) / cool;
+  float w = warm / (warm + cool + 1.2 * quiet) * 1.32;
+  return warmed(c, mix(w, 1.05 * smoothstep(.34, .66, w), brisk));
+}`;
+
+export const SCENE = `${LIGHT}
+uniform float u_turn;    // how far round the lights in the cloud have run, in radians
+uniform vec3 u_cloud;    // where it is from the middle, and how big, against the screen's shorter side
+uniform float u_age;     // seconds since it began to show
+uniform float u_show;    // 0 to 1, how much of it is there
+uniform float u_fill;    // the screen filling in behind it
+uniform float u_field;   // the cloud giving way to the field
+uniform float u_home;    // 0 to 1, the field being drawn back in to the cloud
+const float GRAIN = .055;
 
 // The cloud. Gives back its colour, and how much of the page it covers.
 vec4 cloud(vec2 q) {
@@ -70,32 +101,6 @@ vec4 cloud(vec2 q) {
   return vec4(warmed(c, n2 / (n2 + cool) * 1.36), cover * u_show);
 }
 
-// Where one of the field's lights has got to: riding round with the rest, and in and out through the middle at its own pace.
-vec2 roam(float i, float far, float swing) {
-  float t = u_time, a = 6.283 * (i / 6. + own(8.) + .10 * own(i + 10.)) + t * (.28 + .26 * own(i + 20.));
-  return (far + swing * sin(t * (.66 + .44 * own(i + 30.)) + 6.3 * own(i + 40.))) * vec2(cos(a), sin(a));
-}
-vec3 field(vec2 p) {
-  vec2 edge = .5 * sqrt(u_size / min(u_size.x, u_size.y)), seen = bent(p, u_time, .115), mid = mix(p, seen, .25) * vec2(1.35, 2.55);
-  // White has to be readable on it wherever things have drifted: behind the writing the warm one holds back, and the pale
-  // blue is a shade deeper there. Nothing is dimmed, which would turn the orange brown.
-  float quiet = exp(-pow(dot(mid, mid), 1.5)), loud = 1. - .35 * quiet;
-  // The warm one goes round by the edge of the screen, whatever its shape, and wider at the sides, where the lines end: so it
-  // is never out of sight, and stays clear of the writing by where it goes rather than by being cut out round it.
-  // A second, smaller one trails behind it by more and less, which draws it out along the edge and leaves it no even side.
-  float round = 6.283 * own(9.) + u_swirl + u_way * u_time * .12, trail = round - u_way * (.62 + .30 * sin(u_time * .55 + 6.3 * own(51.)));
-  vec2 orbit = vec2(1.36, 1.24) * edge, wide = mix(edge, vec2(.5), .4), from = seen + .23 * sin(seen.yx * vec2(3.4, 5.2) + u_time * vec2(.52, -.46) + 6.3 * vec2(own(52.), own(53.)));
-  float warm = 1.35 * say((from - (1. + .07 * sin(u_time * .7 + 6.3 * own(50.))) * orbit * vec2(cos(round), sin(round))) / wide, .96);
-  warm = (1. - .92 * quiet) * (warm + .80 * say((from - 1.06 * orbit * vec2(cos(trail), sin(trail))) / wide, .80));
-
-  p = turned(p, u_swirl); p.y *= u_way; p = bent(p, u_time, .115);
-  float n0 = .16 + .22 * quiet, n1 = say(p - roam(0., .46, .34), .45), n2 = say(p - roam(3., .50, .36), .43), n3 = .9 * say(p - roam(5., .52, .32), .42);
-  float n4 = loud * say(p - roam(1., .54, .32), .46), n5 = loud * .8 * say(p - roam(4., .56, .32), .42), n6 = loud * .9 * say(p - roam(2., .52, .34), .44);
-  float cool = n0 + n1 + n2 + n3 + n4 + n5 + n6;
-  vec3 c = (n0 * BLUE + n1 * DEEP + n2 * DEEP + n3 * ROYAL + (n4 + n5) * mix(SKY, DAY, min(1., quiet * 1.6)) + n6 * LILAC) / cool;
-  return warmed(c, warm / (warm + cool + 1.2 * quiet) * 1.32);
-}
-
 void main() {
   float side = min(u_size.x, u_size.y);
   vec2 q = (gl_FragCoord.xy - .5 * u_size) / side;
@@ -103,7 +108,7 @@ void main() {
   // The field is laid out for a near-square and stretched part of the way to the screen's own shape. Going home it is drawn
   // in along with the cloud.
   vec2 p = q / sqrt(u_size / side) * (1. + 1.2 * u_home);
-  vec3 colour = u_field > 0. ? mix(lit.rgb, field(p), u_field) : lit.rgb;
+  vec3 colour = u_field > 0. ? mix(lit.rgb, field(p, 1., 1., 0.), u_field) : lit.rgb;
   // Halfway between orange and blue is grey, so the colour is brought up while one gives way to the other.
   colour = clamp(mix(vec3(dot(colour, vec3(.3, .5, .2))), colour, 1. + (1.3 + u_home) * u_field * (1. - u_field)), 0., 1.);
   // The burst is carried out from the middle all the way to the farthest corner.
@@ -119,4 +124,15 @@ void main() {
   colour += speck * GRAIN;
   there = clamp(there + speck * GRAIN * 3. * there * (1. - there), 0., 1.);
   gl_FragColor = vec4(colour * there, there);
+}`;
+
+/*
+ * The same light with nothing round it, for what is printed in it (Lit.tsx): the field alone, seen through the dots. As
+ * ink on white it is deepened a little, which keeps the hue and lets the palest of the blues still be read.
+ */
+export const INK = `${LIGHT}
+uniform float u_near, u_deep, u_brisk;
+void main() {
+  vec2 p = (gl_FragCoord.xy / u_size - .5) * sqrt(u_size / min(u_size.x, u_size.y));
+  gl_FragColor = vec4(pow(clamp(field(p, 0., u_near, u_brisk), 0., 1.), vec3(u_deep)), 1.);
 }`;

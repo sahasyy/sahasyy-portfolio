@@ -5,6 +5,7 @@ import s from "./portfolio.module.css";
 import { GeoLabel, PlacesMap } from "./DraftingDetails";
 import Glide from "./Glide";
 import Ledger, { EXPERIENCE, PROJECTS, type Entry } from "./Ledger";
+import Lit from "./Lit";
 import Portrait, { SHARE } from "./Portrait";
 import Snow from "./Snow";
 
@@ -88,7 +89,7 @@ export default function Portfolio() {
     <a className={s.skipLink} href="#main">Skip to content</a>
     <header className={s.topbar}>
       <div className={`${s.container} ${s.navigation}`}>
-        <a href="#identity" className={s.brand} aria-label="Sahas Sharma, back to the start">Sahas<span> Sharma</span></a>
+        <a href="#identity" className={s.brand} aria-label="Sahas Sharma, back to the start"><Lit>Sahas<span className={s.last}> Sharma</span></Lit></a>
         <nav aria-label="Main">
           <Glide>{TABS.map((item) => <a key={item.id} href={item.href} aria-current={item.id === tab ? "page" : undefined}>{item.label}</a>)}</Glide>
         </nav>

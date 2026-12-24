@@ -1,15 +1,15 @@
 /* Place tooltip: a dark card with the photo printed into it */
-.geo { position: relative; text-decoration: underline dotted #8b909a; text-underline-offset: 3px; letter-spacing: .01em; cursor: help; white-space: nowrap; }
+.geo { position: relative; text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--fox); text-underline-offset: 3px; letter-spacing: .01em; cursor: help; white-space: nowrap; }
 .geo:focus-visible { outline-offset: 3px; border-radius: 2px; }
-.geo::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 3px); z-index: 5; width: 1px; height: 6px; background: #0a0c10; opacity: 0; translate: -50% 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
-.geoCard { position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 5; display: grid; gap: 5px; width: 176px; padding: 6px; border-radius: 5px; background: #0a0c10; color: #fff; text-align: center; font: 12px/1.2 var(--font-mono), monospace; letter-spacing: .04em; font-variant-numeric: tabular-nums; opacity: 0; translate: calc(-50% + var(--nudge, 0px)) 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
+.geo::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 3px); z-index: 5; width: 1px; height: 6px; background: var(--blue-deep, #0a0c10); opacity: 0; translate: -50% 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
+.geoCard { position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 5; display: grid; gap: 5px; width: 176px; padding: 6px; border-radius: 5px; background: var(--blue-deep, #0a0c10); color: #fff; text-align: center; font: 12px/1.2 var(--font-mono), monospace; letter-spacing: .04em; font-variant-numeric: tabular-nums; opacity: 0; translate: calc(-50% + var(--nudge, 0px)) 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
 .geo[data-placement="below"]::before { bottom: auto; top: calc(100% + 3px); translate: -50% -3px; }
 .geo[data-placement="below"] .geoCard { bottom: auto; top: calc(100% + 9px); translate: calc(-50% + var(--nudge, 0px)) -3px; }
 .geo:is(:hover, :focus-visible)::before { opacity: 1; translate: -50% 0; }
 .geo:is(:hover, :focus-visible) .geoCard { opacity: 1; translate: calc(-50% + var(--nudge, 0px)) 0; }
 .geoPicture { position: relative; display: block; width: 164px; height: 102px; border-radius: 2px; overflow: hidden; background: #1a1d24; }
 .geoPicture img { object-fit: cover; }
-.geoPicture canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; background: #14171d; opacity: 0; }
+.geoPicture canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; background: color-mix(in oklab, var(--blue-deep, #0a0c10) 92%, #fff); opacity: 0; }
 .geoPicture canvas[data-printing] { opacity: 1; }
 .geoPicture::before, .geoPicture::after { content: ""; position: absolute; z-index: 1; background: #fff; opacity: .55; pointer-events: none; }
 .geoPicture::before { top: 0; bottom: 0; left: calc(50% - .5px); width: 1px; }
@@ -68,7 +68,7 @@
 @media (hover: none) { .sheen, .gloss { display: none; } }
 @media (prefers-reduced-motion: reduce) { .gloss { display: none; } }
 
-/* Places map: a dot grid of the world with tonight's half shaded */
+/* Places map: a dot grid of the world, light blue where it is day, dark where it is night, and going through orange between, by the same way round as the opening's light */
 .placesMap { --map-ink: var(--ink); min-width: 0; align-self: center; color: var(--map-ink); }
 .mapHeader { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; }
 .mapCaption { margin: 0; font: var(--heading); color: var(--map-ink); }
@@ -76,15 +76,19 @@
 .mapPlate > svg { display: block; width: 100%; height: auto; overflow: visible; }
 .graticule line { stroke: rgba(10,12,16,.07); stroke-width: .12; }
 .graticule .equator { stroke: rgba(10,12,16,.14); }
-.land rect { fill: rgba(17,17,17,.2); transition: fill .8s; }
-.land rect[data-night] { fill: rgba(17,17,17,.4); }
+.land rect { fill: #bccffa; transition: fill .8s; }
+.land rect[data-sky="n"] { fill: #858df1; }
+.land rect[data-sky="1"] { fill: #b08ae0; }
+.land rect[data-sky="2"] { fill: #f0929c; }
+.land rect[data-sky="3"] { fill: #ff9d63; }
+.land rect[data-sky="4"] { fill: #ffc9a6; }
 
 .marker { position: absolute; z-index: 1; width: 13.5px; height: 13.5px; padding: 0; border: 0; background: none; translate: -50% -50%; cursor: pointer; }
 .marker:focus-visible { outline-offset: 2px; border-radius: 2px; }
 .markerBody { position: absolute; inset: 0; display: grid; place-items: center; }
 .markerBody > i { grid-area: 1 / 1; display: block; }
-.markerDot { width: 4.5px; height: 4.5px; background: var(--map-ink); transition: scale .16s, background-color .4s; }
-.marker[data-now] .markerDot { width: 4.2px; height: 4.2px; background: var(--fox); }
+.markerDot { width: 4.5px; height: 4.5px; background: var(--fox); transition: scale .16s, background-color .4s; }
+.marker[data-now] .markerDot { width: 4.2px; height: 4.2px; }
 .ring, .pulse { width: 12.7px; height: 12.7px; }
 .ring { border: 1.5px solid var(--fox); }
 .pulse { border: 1px solid var(--fox); opacity: 0; animation: pulse 2.4s cubic-bezier(.2,.6,.3,1) infinite; }
@@ -94,13 +98,14 @@
 .placesMap[data-seen] .markerBody { animation: markerIn .4s cubic-bezier(.3,.7,.2,1) var(--in) backwards; }
 .marker[data-leaving] { pointer-events: none; }
 .marker[data-leaving] .markerBody { scale: 0; transition: scale .3s cubic-bezier(.4,0,.8,.6) var(--out); }
-.markerTip { position: absolute; left: 50%; top: 50%; padding: 6px 11px 7px; border-radius: 8px; background: var(--map-ink); color: #fff; font: 500 14px/1.2 var(--font-sans), sans-serif; white-space: nowrap; translate: -50% calc(-100% - 6px); opacity: 0; pointer-events: none; transition: opacity .14s, translate .14s; }
-.markerTip::after { content: ""; position: absolute; top: 100%; left: calc(50% - .5px); width: 1px; height: 6px; background: var(--map-ink); }
+.markerTip { position: absolute; left: 50%; top: 50%; padding: 6px 11px 7px; border-radius: 8px; background: var(--blue-deep, var(--map-ink)); color: #fff; font: 500 14px/1.2 var(--font-sans), sans-serif; white-space: nowrap; translate: -50% calc(-100% - 6px); opacity: 0; pointer-events: none; transition: opacity .14s, translate .14s; }
+.markerTip::after { content: ""; position: absolute; top: 100%; left: calc(50% - .5px); width: 1px; height: 6px; background: var(--blue-deep, var(--map-ink)); }
 /* One `translate` (not transform + translate): the CSS minifier folds the pair into a single transform. */
 .marker:is(:hover, :focus-visible) .markerTip { opacity: 1; translate: -50% calc(-100% - 10px); }
 .register { display: grid; gap: 2px; margin: 20px 0 0; padding: 0; list-style: none; }
 .register button { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 6px 0; border: 0; background: none; color: var(--muted); font: 17px/1.5 var(--font-sans), sans-serif; text-align: left; transition: color .14s; }
-.register button:hover, .register button[aria-pressed="true"] { color: var(--map-ink); }
+.register button:hover { color: var(--map-ink); }
+.register button[aria-pressed="true"] { color: var(--fox-deep); }
 .code { display: none; }
 .name { white-space: nowrap; color: var(--map-ink); }
 .leader { flex: 1; min-width: 12px; }
@@ -134,7 +139,7 @@
 .route[data-active] { opacity: .95; }
 .trace { fill: none; stroke: var(--fox); stroke-linecap: round; stroke-dasharray: 0 2; opacity: .5; }
 .plane { fill: var(--fox); }
-.stops rect { fill: var(--map-ink); }
+.stops rect { fill: var(--fox); }
 
 /* Detail views: a chain-line callout on the map, a leader, and the enlargement on its own paper with a drawn rim. */
 .callout, .calloutLeader, .lensRim { fill: none; stroke: rgba(10,12,16,.5); stroke-width: .12; }
@@ -148,7 +153,6 @@
 @media (prefers-reduced-motion: reduce) { .placesMap .lensRim { stroke-dashoffset: 0; transition: none; } }
 
 /* Where the plane is headed lights up, on the map and in the register; pointing at a row raises its marker's label. */
-.marker[data-here]:not([data-now]) .markerDot { background: var(--fox); }
 .marker[data-pointing] .markerDot { scale: 1.8; }
 .marker[data-pointing] .markerTip { opacity: 1; translate: -50% calc(-100% - 10px); }
 .register button .code { transition: color .4s, opacity .4s; }
@@ -157,8 +161,8 @@
 /* Views: the plain map, the journey (routes, stops, detail views) and the visitors, each fading in on its own. */
 .stops, .details, .visits { transition: opacity .45s ease; }
 .stops[data-hidden], .details[data-hidden] { opacity: 0; pointer-events: none; }
-.placesMap[data-view="visitors"] .land rect { fill: rgba(17,17,17,.14); }
-.placesMap[data-view="visitors"] .land rect[data-night] { fill: rgba(17,17,17,.24); }
+.placesMap[data-view="visitors"] .land rect { fill: #d9e3fc; }
+.placesMap[data-view="visitors"] .land rect:is([data-sky="n"], [data-sky="1"]) { fill: #bcc1f8; }
 .visits rect { fill: var(--fox); opacity: var(--heat); transform-box: fill-box; transform-origin: center; transition: scale .45s cubic-bezier(.3,.7,.2,1) var(--in), opacity .45s ease var(--in); }
 .visits[data-hidden] rect { scale: 0; opacity: 0; transition-delay: 0s; }
 

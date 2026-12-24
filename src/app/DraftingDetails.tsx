@@ -685,17 +685,22 @@ function subsolar(time: number) {
   return { declination, longitude: -15 * (hours - 12 + equation / 60) * Math.PI / 180 };
 }
 
-/** One character per dot: "1" where the sun is below the horizon. */
-function nightMask(time: number, dots: readonly { lat: number; lon: number }[] = landCells) {
+/**
+ * One character per dot: "n" by night, "d" by day, and "1" to "4" for the light in between, by how far the sun has come up.
+ * These are the most it can be below or above the horizon for each, in degrees.
+ */
+const LIGHTS: readonly (readonly [string, number])[] = ([["n", -8], ["1", -4.5], ["2", -1.5], ["3", 1.5], ["4", 5]] as const).map(([name, most]) => [name, Math.sin(most * Math.PI / 180)]);
+function skies(time: number, dots: readonly { lat: number; lon: number }[] = landCells) {
   const sun = subsolar(time), toRadians = Math.PI / 180;
   return dots.map((cell) => {
     const lat = cell.lat * toRadians;
-    return Math.sin(lat) * Math.sin(sun.declination) + Math.cos(lat) * Math.cos(sun.declination) * Math.cos(cell.lon * toRadians - sun.longitude) < 0 ? "1" : "0";
+    const height = Math.sin(lat) * Math.sin(sun.declination) + Math.cos(lat) * Math.cos(sun.declination) * Math.cos(cell.lon * toRadians - sun.longitude);
+    return LIGHTS.find(([, most]) => height < most)?.[0] ?? "d";
   }).join("");
 }
 
-const Land = memo(function Land({ night }: { night: string }) {
-  return <g className={s.land}>{landCells.map((cell, index) => <rect key={index} x={cell.col + (1 - DOT) / 2} y={cell.row + (1 - DOT) / 2} width={DOT} height={DOT} data-night={night[index] === "1" ? "" : undefined} />)}</g>;
+const Land = memo(function Land({ sky }: { sky: string }) {
+  return <g className={s.land}>{landCells.map((cell, index) => <rect key={index} x={cell.col + (1 - DOT) / 2} y={cell.row + (1 - DOT) / 2} width={DOT} height={DOT} data-sky={sky[index]} />)}</g>;
 });
 
 const MERIDIANS = [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150];
@@ -769,9 +774,9 @@ function Flight({ k, active, flying }: { k: number; active: number; flying: bool
   </>;
 }
 
-const LensLand = memo(function LensLand({ dots, night, scale }: { dots: { x: number; y: number }[]; night: string; scale: number }) {
+const LensLand = memo(function LensLand({ dots, sky, scale }: { dots: { x: number; y: number }[]; sky: string; scale: number }) {
   const size = .44 / scale;
-  return <g className={s.land}>{dots.map((dot, index) => <rect key={index} x={dot.x - size / 2} y={dot.y - size / 2} width={size} height={size} data-night={night[index] === "1" ? "" : undefined} />)}</g>;
+  return <g className={s.land}>{dots.map((dot, index) => <rect key={index} x={dot.x - size / 2} y={dot.y - size / 2} width={size} height={size} data-sky={sky[index]} />)}</g>;
 });
 
 /*
@@ -903,8 +908,8 @@ export function PlacesMap() {
     return () => observer.disconnect();
   }, []);
 
-  const night = useMemo(() => now === null ? "" : nightMask(now), [now]);
-  const lensNight = useMemo(() => DETAILS.map((detail) => now === null ? "" : nightMask(now, detail.dots)), [now]);
+  const sky = useMemo(() => now === null ? "" : skies(now), [now]);
+  const lensSkies = useMemo(() => DETAILS.map((detail) => now === null ? "" : skies(now, detail.dots)), [now]);
 
   const choose = (next: View) => {
     if (next === view) return;
@@ -931,8 +936,8 @@ export function PlacesMap() {
   const label = view === "visitors"
     ? `Dot map of the world marking the cities visitors have come from${tally ? `: ${tally.total.toLocaleString("en-US")} visits from ${tally.nations} countries` : ""}.`
     : view === "journey"
-      ? "Dot map of the world tracing every move from Nagpur, through Bombay, Jersey City, Raleigh, Gaithersburg and Chicago, to Dallas, with enlarged views of the eastern United States and central India. Land currently in night is shaded blue."
-      : "Dot map of the world marking Bombay, Jersey City and Dallas. Land currently in night is shaded blue.";
+      ? "Dot map of the world tracing every move from Nagpur, through Bombay, Jersey City, Raleigh, Gaithersburg and Chicago, to Dallas, with enlarged views of the eastern United States and central India. Land in daylight is light blue, land in night is dark blue, and the line of sunrise and sunset between them is orange."
+      : "Dot map of the world marking Bombay, Jersey City and Dallas. Land in daylight is light blue, land in night is dark blue, and the line of sunrise and sunset between them is orange.";
 
   const row = (city: Place, note: string, order: number) => <li key={`${view}-${city.code}`} style={{ "--row": `${order * 34}ms` } as CSSProperties}>
     <button type="button" aria-pressed={selected === city.code} data-here={city.code === heading || undefined} onClick={() => setSelected(city.code)}
@@ -962,7 +967,7 @@ export function PlacesMap() {
     <div className={s.mapPlate}>
       <svg viewBox={`0 0 ${GRID.cols} ${GRID.rows}`} role="img" aria-label={label}>
         <defs>{DETAILS.map((detail) => <clipPath key={detail.letter} id={`${clipId}-${detail.letter}`}><circle cx={detail.lens.x} cy={detail.lens.y} r={detail.lens.r} /></clipPath>)}</defs>
-        <Land night={night} />
+        <Land sky={sky} />
         <g className={s.visits} data-hidden={markers.view !== "visitors" || undefined} aria-hidden="true">
           {tally?.cells.map((cell, index) => <rect key={`${cell.x},${cell.y}`} x={cell.x + .08} y={cell.y + .08} width=".84" height=".84"
             style={{ "--heat": (.3 + .7 * Math.log1p(cell.count) / Math.log1p(peak)).toFixed(3), "--in": `${(index % 48) * 14}ms` } as CSSProperties} />)}
@@ -980,7 +985,7 @@ export function PlacesMap() {
                   {detail.meridians.map((x) => <line key={x} x1={x} x2={x} y1={detail.centre.y - detail.reach} y2={detail.centre.y + detail.reach} />)}
                   {detail.parallels.map((y) => <line key={y} x1={detail.centre.x - detail.reach} x2={detail.centre.x + detail.reach} y1={y} y2={y} strokeDasharray={`${.8 / detail.scale} ${.8 / detail.scale}`} />)}
                 </g>
-                <LensLand dots={detail.dots} night={lensNight[DETAILS.indexOf(detail)]} scale={detail.scale} />
+                <LensLand dots={detail.dots} sky={lensSkies[DETAILS.indexOf(detail)]} scale={detail.scale} />
                 <g className={s.routes}><Flight k={detail.scale} active={active} flying={flying} /></g>
               </g>
             </g>

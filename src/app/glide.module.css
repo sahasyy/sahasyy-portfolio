@@ -5,7 +5,8 @@
   position: relative; padding: 9px 15px; border: 0; border-radius: 999px; background: none;
   font: 500 16px/1.25 var(--font-sans), sans-serif; white-space: nowrap; color: var(--muted); transition: color .18s;
 }
-.glide :is(a, button):hover, .glide :is([aria-current], [aria-pressed="true"]) { color: var(--ink); }
+.glide :is(a, button):hover { color: var(--ink); }
+.glide :is([aria-current], [aria-pressed="true"]) { color: var(--blue); }
 .glide :focus-visible { outline-offset: -2px; }
 @media (max-width: 620px) { .glide :is(a, button) { padding: 8px 11px; font-size: 15px; } }
 @media (max-width: 359px) { .glide :is(a, button) { padding: 8px 7px; } }

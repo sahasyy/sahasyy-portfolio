@@ -5,12 +5,12 @@ import s from "./snow.module.css";
 
 /*
  * Snow, set in type: full stops, plus signs and asterisks falling slowly behind the page. It is meant to be noticed
- * second, so it stays close to the white of the paper and fainter still behind the words. The near flakes are larger,
+ * second, so it stays close to the white of the paper and fainter still behind the words. Most of it is blue, and one flake in five orange. The near flakes are larger,
  * a little darker and quicker than the far ones, and each sways on its own. Every flake is a small picture made once,
  * so a frame is only a handful of copies. With motion turned down there is no snow at all.
  */
-type Flake = { x: number; y: number; near: number; mark: number; phase: number };
-const MARKS = [".", "+", "*"];
+type Flake = { x: number; y: number; near: number; mark: number; warm: boolean; phase: number };
+const MARKS = [".", "+", "*"], INKS = ["#3b45e0", "#ff7a2e"];
 const AREA = 13000;                                 // one flake for this much page, in square px
 const COLUMN = 880;
 const PACE = 1000 / 30;                             // it moves a pixel at most between frames, so thirty a second is smooth
@@ -26,19 +26,19 @@ export default function Snow() {
     let width = 0, height = 0, ratio = 1, frame = 0, last = 0, shown = 0;
     let flakes: Flake[] = [], stamps: HTMLCanvasElement[] = [];
 
-    const flake = (y: number): Flake => { const near = Math.random() ** 1.4; return { x: Math.random() * width, y, near, mark: near > .66 ? 2 : near > .3 ? 1 : 0, phase: Math.random() * 6.28 }; };
+    const flake = (y: number): Flake => { const near = Math.random() ** 1.4; return { x: Math.random() * width, y, near, mark: near > .66 ? 2 : near > .3 ? 1 : 0, warm: Math.random() < .2, phase: Math.random() * 6.28 }; };
     const measure = () => {
       const before = width;
       width = innerWidth; height = innerHeight; ratio = Math.min(devicePixelRatio || 1, 1.5);
       canvas.width = Math.round(width * ratio); canvas.height = Math.round(height * ratio);
-      stamps = MARKS.map((mark) => {
+      stamps = INKS.flatMap((colour) => MARKS.map((mark) => {
         const stamp = document.createElement("canvas"), ink = stamp.getContext("2d")!;
         stamp.width = stamp.height = 24 * ratio;
-        ink.scale(ratio, ratio); ink.fillStyle = "#111"; ink.textAlign = "center"; ink.textBaseline = "middle";
+        ink.scale(ratio, ratio); ink.fillStyle = colour; ink.textAlign = "center"; ink.textBaseline = "middle";
         ink.font = "400 20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace";
         ink.fillText(mark, 12, 12);
         return stamp;
-      });
+      }));
       const count = Math.round(width * height / AREA);
       // A phone's bars slide away as it scrolls and change only the height: the snow that is falling carries on.
       if (before !== width) flakes = [];
@@ -57,8 +57,8 @@ export default function Snow() {
         if (it.y > height + 14) Object.assign(it, flake(-14));
         const x = it.x + Math.sin(now / 1000 * (.25 + .2 * it.near) + it.phase) * (8 + 14 * it.near), size = 13 + 9 * it.near;
         const words = margin > 60 ? smooth(margin - 60, margin + 20, Math.min(x, width - x)) : 1;
-        pen.globalAlpha = shown * (.09 + .1 * it.near) * (1 - .5 * words);
-        pen.drawImage(stamps[it.mark], x - size / 2, it.y - size / 2, size, size);
+        pen.globalAlpha = shown * (.13 + .15 * it.near) * (it.warm ? 1.3 : 1) * (1 - .5 * words);
+        pen.drawImage(stamps[it.mark + (it.warm ? MARKS.length : 0)], x - size / 2, it.y - size / 2, size, size);
       }
     };
     const run = () => {

@@ -3,6 +3,8 @@ import l from "./ledger.module.css";
 
 export type Entry = {
   id: string; title: string; line: string; meta: string;
+  /** Came first: the few worth picking out of a long list. */
+  won?: boolean;
   paragraphs: string[]; tools?: string[]; links: { label: string; href: string }[];
 };
 
@@ -14,7 +16,7 @@ export const EXPERIENCE: Entry[] = experiences.map((item) => ({
 
 /** What I have built. */
 export const PROJECTS: Entry[] = projects.map((item) => ({
-  id: item.id, title: item.title, line: item.description, meta: item.award.replace(" / ", ", "),
+  id: item.id, title: item.title, line: item.description, meta: item.award.replace(" / ", ", "), won: item.award.startsWith("1st"),
   paragraphs: item.paragraphs, tools: item.tech.split(" / "), links: item.links,
 }));
 
@@ -28,7 +30,7 @@ export default function Ledger({ name, entries }: { name: string; entries: Entry
     {entries.map((entry) => <details key={entry.id} id={`${name}-${entry.id}`} name={name} className={l.row}>
       <summary>
         <b>{entry.title}</b>
-        <span className={l.meta}>{entry.meta}</span>
+        <span className={l.meta} data-won={entry.won || undefined}>{entry.meta}</span>
         <span className={l.line}>{entry.line}</span>
       </summary>
       <div className={l.more}>

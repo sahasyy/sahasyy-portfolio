@@ -2,10 +2,12 @@
 .row { border-bottom: 1px solid var(--line); }
 .row summary { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; padding: 22px 0; cursor: pointer; list-style: none; }
 .row summary::-webkit-details-marker { display: none; }
-.row b { font-weight: 560; color: var(--ink); }
+.row b { font-weight: 560; color: var(--ink); transition: color .18s; }
+.row:is([open], :hover) b { color: var(--blue); }
 .line { grid-column: 1 / -1; color: var(--muted); text-wrap: pretty; }
 .meta { white-space: nowrap; color: var(--muted); }
-.row:not([open]) summary:hover .line, .row:not([open]) summary:hover .meta { color: var(--ink); }
+.meta[data-won] { color: var(--fox-deep); }
+.row:not([open]) summary:hover .line, .row:not([open]) summary:hover .meta:not([data-won]) { color: var(--ink); }
 .line, .meta { transition: color .18s; }
 
 .more { max-width: 36em; padding: 2px 0 32px; }
@@ -14,8 +16,8 @@
 .more p + p { margin-top: 14px; }
 .row[open] .more { animation: open .35s var(--ease-out) both; }
 .links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-.links a { text-decoration: underline; text-decoration-color: var(--faint); text-decoration-thickness: 1px; text-underline-offset: .22em; }
-.links a:hover { text-decoration-color: var(--ink); }
+.links a { text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.links a:hover { color: var(--blue); }
 @keyframes open { from { opacity: 0; translate: 0 -4px; } }
 
 @media (max-width: 620px) {

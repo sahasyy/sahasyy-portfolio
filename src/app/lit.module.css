@@ -1,0 +1,9 @@
+/* What is black in here is printed in moving light (Lit.tsx). Before the script runs, and without WebGL, in still colours. */
+.lit { position: relative; isolation: isolate; display: inline-block; background: linear-gradient(100deg, #3a47e2, #5b7ff0 45%, #a259cf 72%, #ff8a4a); background-clip: content-box; }
+/* A hair inside the edge, so that no light shows round the paper where the two do not fall on the same pixel. */
+.lit > canvas { position: absolute; z-index: -1; inset: .5px; width: calc(100% - 1px); height: calc(100% - 1px); }
+/* Blended this way, white covers the light and black is a hole on to it. */
+.ink { display: block; background: #fff; color: #000; mix-blend-mode: screen; }
+/* Paper takes no light, and a person's own colours come first. */
+@media print { .lit { background: none; } .lit > canvas { display: none; } .ink { mix-blend-mode: normal; } }
+@media (forced-colors: active) { .lit { background: none; } .lit > canvas { display: none; } .ink { mix-blend-mode: normal; background: none; color: inherit; } }

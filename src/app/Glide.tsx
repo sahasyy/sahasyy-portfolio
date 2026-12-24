@@ -31,7 +31,7 @@ export default function Glide({ children, className = "", ...rest }: HTMLAttribu
   }, []);
 
   return <div ref={root} className={`${g.glide} ${className}`} {...rest}>
-    <Liquid className={g.liquid} fill="var(--pill, #f0f0f0)" blur={5}>
+    <Liquid className={g.liquid} fill="var(--pill, #eceefe)" blur={5}>
       {spot && <Liquid.Item effect="move" move={{ springiness: .62, wobble: .28, trail: .5 }}>
         <i className={g.pill} aria-hidden="true" style={{ width: spot.w, height: spot.h, transform: `translate(${spot.x}px, ${spot.y}px)` }} />
       </Liquid.Item>}
