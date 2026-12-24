@@ -51,7 +51,7 @@ function About() {
   return <div className={s.home}>
     <section id="identity" className={`${s.container} ${s.identity}`} aria-labelledby="identity-title" style={{ "--share": SHARE } as CSSProperties}>
       <h1 id="identity-title" className={s.unseen}>Sahas Sharma</h1>
-      <div className={s.words}><p className={s.bio}>
+      <div><p className={s.bio}>
         Hi, I&apos;m Sahas. I study computer science at UT Dallas and work on machine learning at {told("tmobile", "T-Mobile")} and {told("colossal", "Colossal Biosciences")}. I&apos;ve led {told("acm", "ACM Research")} and helped bring hackers together at {told("hackutd", "HackUTD")}. I was born in <GeoLabel place="NAG" />, grew up between <GeoLabel place="BOM" /> and the States, and now call <GeoLabel place="DFW" /> home.
       </p>
       <p className={s.links}>

@@ -45,9 +45,8 @@ vec2 roam(float i, float far, float swing) {
   float t = u_time, a = 6.283 * (i / 6. + own(8.) + .10 * own(i + 10.)) + t * (.28 + .26 * own(i + 20.));
   return (far + swing * sin(t * (.66 + .44 * own(i + 30.)) + 6.3 * own(i + 40.))) * vec2(cos(a), sin(a));
 }
-// 'hush' is 1 where there is writing over the middle of it, 'near' how far out the warm light rides, 1 being by the edge,
-// and 'brisk' from 0 to 1 how much shorter the way from blue to orange is, so that less of it is purple and pink.
-vec3 field(vec2 p, float hush, float near, float brisk) {
+// 'hush' is 1 where there is writing over the middle of it, and 'near' how far out the warm light rides: 1 is by the edge.
+vec3 field(vec2 p, float hush, float near) {
   vec2 edge = .5 * sqrt(u_size / min(u_size.x, u_size.y)), seen = bent(p, u_time, .115), mid = mix(p, seen, .25) * vec2(1.35, 2.55);
   // White has to be readable on it wherever things have drifted: behind the writing the warm one holds back, and the pale
   // blue is a shade deeper there. Nothing is dimmed, which would turn the orange brown.
@@ -65,8 +64,7 @@ vec3 field(vec2 p, float hush, float near, float brisk) {
   float n4 = loud * say(p - roam(1., .54, .32), .46), n5 = loud * .8 * say(p - roam(4., .56, .32), .42), n6 = loud * .9 * say(p - roam(2., .52, .34), .44);
   float cool = n0 + n1 + n2 + n3 + n4 + n5 + n6;
   vec3 c = (n0 * BLUE + n1 * DEEP + n2 * DEEP + n3 * ROYAL + (n4 + n5) * mix(SKY, DAY, min(1., quiet * 1.6)) + n6 * LILAC) / cool;
-  float w = warm / (warm + cool + 1.2 * quiet) * 1.32;
-  return warmed(c, mix(w, 1.05 * smoothstep(.34, .66, w), brisk));
+  return warmed(c, warm / (warm + cool + 1.2 * quiet) * 1.32);
 }`;
 
 export const SCENE = `${LIGHT}
@@ -108,7 +106,7 @@ void main() {
   // The field is laid out for a near-square and stretched part of the way to the screen's own shape. Going home it is drawn
   // in along with the cloud.
   vec2 p = q / sqrt(u_size / side) * (1. + 1.2 * u_home);
-  vec3 colour = u_field > 0. ? mix(lit.rgb, field(p, 1., 1., 0.), u_field) : lit.rgb;
+  vec3 colour = u_field > 0. ? mix(lit.rgb, field(p, 1., 1.), u_field) : lit.rgb;
   // Halfway between orange and blue is grey, so the colour is brought up while one gives way to the other.
   colour = clamp(mix(vec3(dot(colour, vec3(.3, .5, .2))), colour, 1. + (1.3 + u_home) * u_field * (1. - u_field)), 0., 1.);
   // The burst is carried out from the middle all the way to the farthest corner.
@@ -131,8 +129,8 @@ void main() {
  * ink on white it is deepened a little, which keeps the hue and lets the palest of the blues still be read.
  */
 export const INK = `${LIGHT}
-uniform float u_near, u_deep, u_brisk;
+uniform float u_near, u_deep;
 void main() {
   vec2 p = (gl_FragCoord.xy / u_size - .5) * sqrt(u_size / min(u_size.x, u_size.y));
-  gl_FragColor = vec4(pow(clamp(field(p, 0., u_near, u_brisk), 0., 1.), vec3(u_deep)), 1.);
+  gl_FragColor = vec4(pow(clamp(field(p, 0., u_near), 0., 1.), vec3(u_deep)), 1.);
 }`;

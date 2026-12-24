@@ -1,6 +1,6 @@
 /*
  * The page: white, one column, one text size. Allo for reading, Ndot for the name. The colour lives in what is drawn in
- * dots, the name and the headshot in the opening's own light (Lit.tsx) and the map beside them. What is read stays black and
+ * dots: the name in the opening's own moving light (Lit.tsx), the headshot in one still moment of it, and the map. What is read stays black and
  * grey: a link has its blue in the line under it, and orange is kept for the few things to notice (where I live, a first prize).
  */
 .site {
@@ -40,11 +40,14 @@
 .navigation nav { margin-right: -15px; }
 .brand { font: 400 31px/1.2 var(--font-dot), monospace; white-space: nowrap; }
 
-/* A paragraph on the left, the headshot on the right. The square's share of the column sets its dots to the map's size. */
-.identity { display: grid; grid-template-columns: minmax(0, 1fr) calc(var(--share) * 100%); align-items: center; padding: 72px 0 128px; }
-.words { padding-right: 56px; }
+/*
+ * A paragraph on the left, and on the right the headshot, exactly as tall as the words (portrait.module.css). --from and
+ * --to are the room the lines keep over the first capitals and under the last ones, which the square leaves out.
+ */
+.identity { display: grid; grid-template-columns: 47% 1fr; padding: 72px 0 128px; --from: 9px; --to: 8px; }
+.face { position: relative; }
 .bio { font-size: 19px; line-height: 1.68; color: var(--muted); text-wrap: pretty; }
-.bio a { color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: .22em; transition: color .18s; }
+.bio a { white-space: nowrap; color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: .22em; transition: color .18s; }
 .bio a:hover { color: var(--blue); }
 
 /*
@@ -61,6 +64,7 @@
 .links a { color: var(--muted); transition: color .18s; }
 .links a:hover { color: var(--blue); }
 
+@media (max-width: 780px) { .identity { grid-template-columns: 50% 1fr; } .bio { font-size: 18px; } }
 @media (max-width: 720px) {
   .site { --column: calc(100% - 40px); font-size: 17px; }
   .navigation { height: 68px; }
@@ -69,8 +73,6 @@
   .last { display: none; }
   .identity { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 28px 0 80px; }
   .face { grid-row: 1; width: calc(var(--share) * 100%); }
-  .words { padding-right: 0; }
-  .bio { font-size: 18px; }
   .panel { padding-top: 20px; }
   .site { padding-bottom: 80px; }
 }
