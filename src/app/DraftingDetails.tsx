@@ -814,10 +814,9 @@ function ripple(plate: Element, x: number, y: number, place: boolean) {
  */
 type View = "places" | "journey" | "visitors";
 type Range = "all" | "day";
-type Seen = { city: string; country: string | null; at: number };
-type Presence = { available: boolean; you?: { city: string | null; country: string | null; cell: string | null }; previous?: Seen | null };
+type Presence = { available: boolean; you?: { city: string | null; country: string | null; cell: string | null } };
 type Tally = {
-  available: boolean; range: Range; total: number; nations: number; places: number; last: Seen | null;
+  available: boolean; range: Range; total: number; nations: number; places: number;
   countries: { code: string; count: number }[]; cities: { city: string; country: string; count: number }[]; cells: { x: number; y: number; count: number }[];
 };
 const VIEWS: { id: View; label: string; caption: string }[] = [
@@ -830,15 +829,6 @@ const westToEast = [...places].sort((a, b) => a.lon - b.lon);
 
 const regionNames = (() => { try { return new Intl.DisplayNames(["en"], { type: "region" }); } catch { return null; } })();
 const countryName = (code: string | null) => { if (!code) return ""; try { return regionNames?.of(code) ?? code; } catch { return code; } };
-const ago = (at: number, now: number) => {
-  const minutes = Math.round((now - at) / 60_000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
-  const days = Math.round(hours / 24);
-  return `${days} day${days === 1 ? "" : "s"} ago`;
-};
 const read = (key: string) => { try { return sessionStorage.getItem(key); } catch { return null; } };
 const keep = (key: string) => { try { sessionStorage.setItem(key, "1"); } catch { /* counted again next load */ } };
 
@@ -960,7 +950,6 @@ export function PlacesMap() {
   // Present-or-absent attributes: React would print `false` as the text "false", which still matches [data-hidden].
   const offJourney = markers.view === "journey" ? undefined : "";
   const peak = Math.max(1, ...(tally?.cells.map((cell) => cell.count) ?? [1]));
-  const lastVisitor = presence.previous ?? tally?.last ?? null;
   const caption = VIEWS.find((item) => item.id === view)!.caption;
   const label = view === "visitors"
     ? `Dot map of the world marking the cities visitors have come from${tally ? `: ${tally.total.toLocaleString("en-US")} visits from ${tally.nations} countries` : ""}.`
@@ -1062,9 +1051,6 @@ export function PlacesMap() {
         {view === "journey" && <ul className={s.register}>{places.map((city, order) => row(city, city.note, order))}</ul>}
         {view === "visitors" && <div className={s.visitors} data-loading={!tallies[range] || undefined}>
           <div className={s.visitorsHead}>
-            <p className={s.lastVisitor}>{lastVisitor && now
-              ? <>Last visitor · {lastVisitor.city}{lastVisitor.country ? `, ${lastVisitor.country}` : ""} · {ago(lastVisitor.at, now)}</>
-              : "Counting every visit, by city and country"}</p>
             {!tallies[range] && <ThinkingOrb state="searching" size={20} theme="light" aria-label="Counting visits" />}
             <Glide role="group" aria-label="Time range">
               <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}>All time<Tick /></button>
@@ -1072,14 +1058,11 @@ export function PlacesMap() {
             </Glide>
           </div>
           {tally && (tally.total > 0
-            ? <>
-              <p className={s.visitorsTotal}>{tally.total.toLocaleString("en-US")} {tally.total === 1 ? "visit" : "visits"} · {tally.places} {tally.places === 1 ? "city" : "cities"} · {tally.nations} {tally.nations === 1 ? "country" : "countries"}{range === "day" ? " · last 24 hours" : ""}</p>
-              <div className={s.rankings}>
-                {ranked(tally.countries.map((item) => ({ key: item.code, name: countryName(item.code), count: item.count })), "Countries")}
-                {ranked(tally.cities.map((item) => ({ key: `${item.city}|${item.country}`, name: `${item.city}${item.country ? `, ${item.country}` : ""}`, count: item.count })), "Cities")}
-              </div>
-            </>
-            : <p className={s.visitorsTotal}>{range === "day" ? "Nobody in the last 24 hours. Yet." : "Nobody counted yet. You could be the first."}</p>)}
+            ? <div className={s.rankings}>
+              {ranked(tally.countries.map((item) => ({ key: item.code, name: countryName(item.code), count: item.count })), "Countries")}
+              {ranked(tally.cities.map((item) => ({ key: `${item.city}|${item.country}`, name: `${item.city}${item.country ? `, ${item.country}` : ""}`, count: item.count })), "Cities")}
+            </div>
+            : <p className={s.nobody}>{range === "day" ? "Nobody in the last 24 hours. Yet." : "Nobody counted yet. You could be the first."}</p>)}
         </div>}
       </div>
     </div>
