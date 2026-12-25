@@ -3,9 +3,10 @@
 .pill { position: absolute; left: 0; top: 0; border-radius: 999px; pointer-events: none; transition: transform .38s cubic-bezier(.3, .8, .3, 1), width .38s cubic-bezier(.3, .8, .3, 1); }
 .glide :is(a, button) {
   position: relative; padding: 9px 15px; border: 0; border-radius: 999px; background: none;
-  font: 500 16px/1.25 var(--font-sans), sans-serif; white-space: nowrap; color: var(--muted); transition: color .18s;
+  font: 500 16px/1.25 var(--font-sans), sans-serif; white-space: nowrap; color: var(--muted); transition: color .18s, scale .35s cubic-bezier(.3, 1.6, .5, 1);
 }
 .glide :is(a, button):hover { color: var(--ink); }
+.glide :is(a, button):active { scale: .94; transition-duration: .18s, .08s; }
 .glide :is([aria-current], [aria-pressed="true"]) { color: var(--blue); }
 .glide :focus-visible { outline-offset: -2px; }
 @media (max-width: 620px) { .glide :is(a, button) { padding: 8px 11px; font-size: 15px; } }

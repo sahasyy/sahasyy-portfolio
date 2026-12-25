@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { buzz } from "./answer";
+import { Tick } from "./Feel";
 import { greet, type Sky } from "./greeting";
 import o from "./opening.module.css";
 import { BLANK } from "./opening-blank";
@@ -141,10 +143,10 @@ function Stage({ onOver }: { onOver: () => void }) {
       <Line text={said.line} beat={2} />
     </p>
     <p className={`${o.words} ${o.meeting}`} aria-hidden="true"><Line text={LINE} beat={9} /></p>
-    <button type="button" className={o.sound} aria-label="Turn the sound on"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" /></svg></button>
+    <button type="button" className={o.sound} aria-label="Turn the sound on"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" /></svg><Tick /></button>
     {/* The weather's licence asks for this wherever it is shown. */}
     {said.forecast && <a className={o.credit} href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com, CC BY 4.0, put into words here">Weather by Open-Meteo</a>}
-    <button type="button" className={o.skip} onClick={onOver}>Skip intro</button>
+    <button type="button" className={o.skip} onClick={() => { buzz("tap"); onOver(); }}>Skip intro<Tick /></button>
   </dialog>;
 }
 

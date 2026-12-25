@@ -38,16 +38,28 @@
 .topbar { position: sticky; top: 0; z-index: 50; background: var(--paper); }
 .navigation { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 80px; }
 .navigation nav { margin-right: -15px; }
-.brand { font: 400 31px/1.2 var(--font-dot), monospace; white-space: nowrap; }
+.brand { position: relative; font: 400 31px/1.2 var(--font-dot), monospace; white-space: nowrap; }
 
 /*
  * A paragraph on the left, and on the right the headshot, exactly as tall as the words (portrait.module.css). --from and
  * --to are the room the lines keep over the first capitals and under the last ones, which the square leaves out.
+ *
+ * The headshot's dots are also the map's dots, one size on both. That needs the square to be --high, so the words are
+ * made to come to it: --leading is --high, less the links and the --gap over them, shared out over seven lines, and the
+ * words' width is what holds the paragraph to seven. The links stand at the foot, so that where a browser rounds the
+ * leading (Safari, to whole pixels) the difference goes into the gap and not into the square.
  */
-.identity { display: grid; grid-template-columns: 47% 1fr; padding: 72px 0 128px; --from: 9px; --to: 8px; }
+.identity {
+  --type: 20px; --gap: 44px;
+  --high: calc(var(--share) * min(880px, 100vw - 48px));
+  --leading: calc((var(--high) - 20.8px - var(--gap) - .366 * var(--type)) / 6.5);
+  --from: calc(var(--leading) / 2 - .366 * var(--type)); --to: 8px;
+  display: grid; grid-template-columns: 398px 1fr; padding: 72px 0 128px;
+}
+.words { display: flex; flex-direction: column; justify-content: space-between; gap: var(--gap); min-height: calc(var(--high) + var(--from) + var(--to)); }
 .face { position: relative; }
-.bio { font-size: 19px; line-height: 1.68; color: var(--muted); text-wrap: pretty; }
-.bio a { white-space: nowrap; color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: .22em; transition: color .18s; }
+.bio { font-size: var(--type); line-height: var(--leading); color: var(--muted); text-wrap: pretty; }
+.bio a { position: relative; white-space: nowrap; color: var(--ink); text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: .22em; transition: color .18s; }
 .bio a:hover { color: var(--blue); }
 
 /*
@@ -56,29 +68,33 @@
  * marks the header.
  */
 .panel { display: none; padding-top: 48px; }
-.panel:is(:target, :has(:target)) { display: block; animation: arrive .4s var(--ease-out) both; }
+.panel:is(:target, :has(:target)) { display: block; }
 .site main:has(> .panel:target, > .panel :target) > .home { display: none; }
+.home { animation: arrive .4s var(--ease-out) backwards; }
 @keyframes arrive { from { opacity: 0; } }
 
-.links { display: flex; gap: 24px; margin-top: 28px; }
-.links a { color: var(--muted); transition: color .18s; }
+.links { display: flex; gap: 24px; }
+.links a { position: relative; color: var(--muted); transition: color .18s, scale .3s var(--ease-out); }
+.links a:active { scale: .95; transition-duration: .18s, .08s; }
 .links a:hover { color: var(--blue); }
 
-@media (max-width: 780px) { .identity { grid-template-columns: 50% 1fr; } .bio { font-size: 18px; } }
+@media (max-width: 860px) { .identity { --type: 19px; --gap: 28px; grid-template-columns: 372px 1fr; } }
+@media (max-width: 780px) { .identity { --type: 18px; grid-template-columns: 356px 1fr; } }
 @media (max-width: 720px) {
   .site { --column: calc(100% - 40px); font-size: 17px; }
   .navigation { height: 68px; }
   .navigation nav { margin-right: -11px; }
   .brand { font-size: 27px; }
   .last { display: none; }
-  .identity { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 28px 0 80px; }
+  .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 28px 0 80px; }
+  .words { min-height: 0; }
   .face { grid-row: 1; width: calc(var(--share) * 100%); }
   .panel { padding-top: 20px; }
   .site { padding-bottom: 80px; }
 }
 @media (max-width: 379px) { .brand { font-size: 23px; } }
 @media (max-width: 359px) { .navigation { gap: 8px; } .brand { font-size: 21px; } .navigation nav { margin-right: -7px; } }
-@media (prefers-reduced-motion: reduce) { .panel:is(:target, :has(:target)) { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .home { animation: none; } }
 @media print {
   .skipLink, .topbar nav { display: none; }
   .panel, .site main > .home { display: block !important; min-height: 0; }

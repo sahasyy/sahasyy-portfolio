@@ -3,6 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore, type CSSProperties } from "react";
 import s from "./portfolio.module.css";
 import { GeoLabel, PlacesMap } from "./DraftingDetails";
+import { Mute, Tick, useFeel } from "./Feel";
 import Glide from "./Glide";
 import Ledger, { EXPERIENCE, PROJECTS, type Entry } from "./Ledger";
 import Lit from "./Lit";
@@ -47,17 +48,18 @@ const read = (address: string): { tab: Tab; entry: string } => {
 /** The first tab: a paragraph and a headshot side by side, then where I have been. */
 function About() {
   // The names in the paragraph lead to their row on the Experience tab, already open.
-  const told = (id: string, label: string) => <a href={`#experience-${id}`}>{label}</a>;
+  const told = (id: string, label: string) => <a href={`#experience-${id}`}>{label}<Tick /></a>;
   return <div className={s.home}>
     <section id="identity" className={`${s.container} ${s.identity}`} aria-labelledby="identity-title" style={{ "--share": SHARE } as CSSProperties}>
       <h1 id="identity-title" className={s.unseen}>Sahas Sharma</h1>
-      <div><p className={s.bio}>
+      <div className={s.words}><p className={s.bio}>
         Hi, I&apos;m Sahas. I study computer science at UT Dallas and work on machine learning at {told("tmobile", "T-Mobile")} and {told("colossal", "Colossal Biosciences")}. I&apos;ve led {told("acm", "ACM Research")} and helped bring hackers together at {told("hackutd", "HackUTD")}. I was born in <GeoLabel place="NAG" />, grew up between <GeoLabel place="BOM" /> and the States, and now call <GeoLabel place="DFW" /> home.
       </p>
       <p className={s.links}>
-        <a href={`mailto:${email}`}>Email</a>
-        <a href={github} target="_blank" rel="noopener noreferrer">GitHub</a>
-        <a href={linkedin} target="_blank" rel="noopener noreferrer">LinkedIn</a>
+        <a href={`mailto:${email}`}>Email<Tick /></a>
+        <a href={github} target="_blank" rel="noopener noreferrer">GitHub<Tick /></a>
+        <a href={linkedin} target="_blank" rel="noopener noreferrer">LinkedIn<Tick /></a>
+        <Mute />
       </p></div>
       <div className={s.face}><Portrait /></div>
     </section>
@@ -69,6 +71,8 @@ export default function Portfolio() {
   const address = useAddress();
   const { tab, entry } = read(address);
   const last = useRef<Tab | null>(null);
+  const site = useRef<HTMLDivElement>(null);
+  useFeel(site);
 
   // A new tab starts at its top. A link to one row opens that row and brings it into view. A link to a place on the
   // first tab (the map, say) from another tab goes to that place.
@@ -84,14 +88,14 @@ export default function Portfolio() {
     if (place) place.scrollIntoView({ behavior: "instant" }); else window.scrollTo({ top: 0, behavior: "instant" });
   }, [tab, entry, address]);
 
-  return <div className={s.site}>
+  return <div ref={site} className={s.site}>
     <Snow />
     <a className={s.skipLink} href="#main">Skip to content</a>
     <header className={s.topbar}>
       <div className={`${s.container} ${s.navigation}`}>
-        <a href="#identity" className={s.brand} aria-label="Sahas Sharma, back to the start"><Lit>Sahas<span className={s.last}> Sharma</span></Lit></a>
+        <a href="#identity" className={s.brand} data-tap="pick" aria-label="Sahas Sharma, back to the start"><Lit>Sahas<span className={s.last}> Sharma</span></Lit><Tick /></a>
         <nav aria-label="Main">
-          <Glide>{TABS.map((item) => <a key={item.id} href={item.href} aria-current={item.id === tab ? "page" : undefined}>{item.label}</a>)}</Glide>
+          <Glide>{TABS.map((item) => <a key={item.id} href={item.href} aria-current={item.id === tab ? "page" : undefined}>{item.label}<Tick /></a>)}</Glide>
         </nav>
       </div>
     </header>

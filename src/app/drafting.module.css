@@ -76,7 +76,7 @@
 .mapPlate > svg { display: block; width: 100%; height: auto; overflow: visible; }
 .graticule line { stroke: rgba(10,12,16,.07); stroke-width: .12; }
 .graticule .equator { stroke: rgba(10,12,16,.14); }
-.land rect { fill: #bccffa; transition: fill .8s; }
+.land rect { fill: #bccffa; transform-box: fill-box; transform-origin: center; transition: fill .8s; }
 .land rect[data-sky="n"] { fill: #858df1; }
 .land rect[data-sky="1"] { fill: #b08ae0; }
 .land rect[data-sky="2"] { fill: #f0929c; }
@@ -85,6 +85,7 @@
 
 .marker { position: absolute; z-index: 1; width: 13.5px; height: 13.5px; padding: 0; border: 0; background: none; translate: -50% -50%; cursor: pointer; }
 .marker:focus-visible { outline-offset: 2px; border-radius: 2px; }
+@media (pointer: coarse) { .marker::after, .marker > label { content: ""; position: absolute; inset: -9px; } }   /* a fingertip is wider than a dot */
 .markerBody { position: absolute; inset: 0; display: grid; place-items: center; }
 .markerBody > i { grid-area: 1 / 1; display: block; }
 .markerDot { width: 4.5px; height: 4.5px; background: var(--fox); transition: scale .16s, background-color .4s; }
@@ -94,6 +95,7 @@
 .pulse { border: 1px solid var(--fox); opacity: 0; animation: pulse 2.4s cubic-bezier(.2,.6,.3,1) infinite; }
 .pulse + .pulse { animation-delay: .8s; }
 .marker:hover .markerDot, .marker[aria-pressed="true"] .markerDot { scale: 1.8; }
+.marker:active .markerDot { scale: 1.2; }
 .placesMap:not([data-seen]) .markerBody { scale: 0; }
 .placesMap[data-seen] .markerBody { animation: markerIn .4s cubic-bezier(.3,.7,.2,1) var(--in) backwards; }
 .marker[data-leaving] { pointer-events: none; }
@@ -103,8 +105,10 @@
 /* One `translate` (not transform + translate): the CSS minifier folds the pair into a single transform. */
 .marker:is(:hover, :focus-visible) .markerTip { opacity: 1; translate: -50% calc(-100% - 10px); }
 .register { display: grid; gap: 2px; margin: 20px 0 0; padding: 0; list-style: none; }
-.register button { display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 6px 0; border: 0; background: none; color: var(--muted); font: 17px/1.5 var(--font-sans), sans-serif; text-align: left; transition: color .14s; }
+.register button { position: relative; display: flex; align-items: baseline; gap: 12px; width: 100%; padding: 6px 0; border: 0; background: none; color: var(--muted); font: 17px/1.5 var(--font-sans), sans-serif; text-align: left; transition: color .14s; }
 .register button:hover { color: var(--map-ink); }
+.register .name { transition: translate .35s cubic-bezier(.2, .8, .2, 1); }
+.register button:active .name { translate: 4px 0; transition-duration: .08s; }
 .register button[aria-pressed="true"] { color: var(--fox-deep); }
 .code { display: none; }
 .name { white-space: nowrap; color: var(--map-ink); }

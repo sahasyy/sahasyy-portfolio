@@ -2,8 +2,9 @@
 
 import Image from "next/image";
 import { ThinkingOrb } from "thinking-orbs";
-import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { DOT, GRID, landAt, landCells, project, unproject } from "./world-grid";
+import { Tick } from "./Feel";
 import Glide from "./Glide";
 import s from "./drafting.module.css";
 
@@ -147,7 +148,7 @@ export function GeoLabel({ place, placement = "above" }: { place: Code; placemen
     }, 160);
   };
 
-  return <span ref={label} className={s.geo} data-placement={placement} tabIndex={0} aria-describedby={id}
+  return <span ref={label} className={s.geo} data-placement={placement} data-tap="quiet" tabIndex={0} aria-describedby={id}
     onPointerEnter={() => { fit(); print(); }} onPointerLeave={(event) => { if (event.pointerType !== "touch") unprint(); }}
     onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) { fit(); print(); } }} onBlur={unprint}>
     {city.title}
@@ -158,6 +159,7 @@ export function GeoLabel({ place, placement = "above" }: { place: Code; placemen
       </span>
       <span className={s.geoCoordinates}>{city.coordinates}</span>
     </span>
+    <Tick />
   </span>;
 }
 
@@ -700,7 +702,7 @@ function skies(time: number, dots: readonly { lat: number; lon: number }[] = lan
 }
 
 const Land = memo(function Land({ sky }: { sky: string }) {
-  return <g className={s.land}>{landCells.map((cell, index) => <rect key={index} x={cell.col + (1 - DOT) / 2} y={cell.row + (1 - DOT) / 2} width={DOT} height={DOT} data-sky={sky[index]} />)}</g>;
+  return <g className={s.land} data-land="">{landCells.map((cell, index) => <rect key={index} x={cell.col + (1 - DOT) / 2} y={cell.row + (1 - DOT) / 2} width={DOT} height={DOT} data-sky={sky[index]} />)}</g>;
 });
 
 const MERIDIANS = [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150];
@@ -776,8 +778,35 @@ function Flight({ k, active, flying }: { k: number; active: number; flying: bool
 
 const LensLand = memo(function LensLand({ dots, sky, scale }: { dots: { x: number; y: number }[]; sky: string; scale: number }) {
   const size = .44 / scale;
-  return <g className={s.land}>{dots.map((dot, index) => <rect key={index} x={dot.x - size / 2} y={dot.y - size / 2} width={size} height={size} data-sky={sky[index]} />)}</g>;
+  return <g className={s.land} data-land="">{dots.map((dot, index) => <rect key={index} x={dot.x - size / 2} y={dot.y - size / 2} width={size} height={size} data-sky={sky[index]} />)}</g>;
 });
+
+/** Where every dot of the land is on the drawing, in the order they are drawn: the world, then each detail view. */
+const DOTS = [
+  landCells.map((cell) => ({ x: cell.col + .5, y: cell.row + .5 })),
+  ...DETAILS.map(({ dots, lens, centre, scale }) => dots.map((dot) => ({ x: lens.x + (dot.x - centre.x) * scale, y: lens.y + (dot.y - centre.y) * scale }))),
+];
+/** From the land's own colour to full ink. To orange it goes the way the sunrise does, by purple and rose, as blue and orange mixed are brown. */
+const DAWN = [[176, 138, 224], [240, 146, 156], [255, 122, 46]], BLUE = [[59, 69, 224]];
+const blend = (own: number[], way: number[][], share: number) => {
+  const stops = [own, ...way], at = share * way.length, from = Math.min(way.length - 1, Math.floor(at));
+  return `rgb(${stops[from].map((part, i) => Math.round(part + (stops[from + 1][i] - part) * (at - from))).join(" ")})`;
+};
+/**
+ * A ring going out through the land from where it was pressed, as if it were water: each dot swells and takes on ink as the
+ * ring reaches it, less the further out it is, and is itself again. Orange from a place, blue from anywhere else.
+ */
+function ripple(plate: Element, x: number, y: number, place: boolean) {
+  if (reducedMotion()) return;
+  const reach = place ? 14 : 10, way = place ? DAWN : BLUE;
+  plate.querySelectorAll("[data-land]").forEach((land, which) => DOTS[which].forEach((dot, index) => {
+    const far = Math.hypot(dot.x - x, dot.y - y), left = 1 - far / reach;
+    if (left <= 0) return;
+    // Mixed by hand and not with color-mix(), which Chrome paints black while a fill is moving.
+    const rect = land.children[index], own = getComputedStyle(rect).fill.match(/[\d.]+/g)!.map(Number).slice(0, 3);
+    rect.animate([{ offset: .35, scale: 1 + .75 * left ** .6, fill: blend(own, way, left ** .5) }], { duration: 380, delay: far * 42, easing: "ease-in-out" });
+  }));
+}
 
 /*
  * Three ways to read the map. Places is the plain one: the three cities most of the story happened in. Journey is
@@ -939,10 +968,27 @@ export function PlacesMap() {
       ? "Dot map of the world tracing every move from Nagpur, through Bombay, Jersey City, Raleigh, Gaithersburg and Chicago, to Dallas, with enlarged views of the eastern United States and central India. Land in daylight is light blue, land in night is dark blue, and the line of sunrise and sunset between them is orange."
       : "Dot map of the world marking Bombay, Jersey City and Dallas. Land in daylight is light blue, land in night is dark blue, and the line of sunrise and sunset between them is orange.";
 
+  /** Presses anywhere on the plate: a marker says where it is, and the rest goes by the pointer. */
+  const plate = useRef<HTMLDivElement>(null);
+  /** What was meant. Markers can stand closer together than a fingertip is wide, so of those it is the one nearest the press. */
+  const aimed = ({ target, clientX, clientY }: ReactMouseEvent<HTMLElement>) => {
+    const hit = (target as Element).closest<HTMLElement>("[data-x]");
+    if (!hit || !plate.current?.contains(hit) || !(clientX || clientY)) return hit?.dataset;
+    const far = (marker: Element) => { const box = marker.getBoundingClientRect(); return Math.hypot(box.x + box.width / 2 - clientX, box.y + box.height / 2 - clientY); };
+    return [...plate.current.querySelectorAll<HTMLElement>("button[data-x]:not([data-leaving])")].reduce((best, marker) => far(marker) < far(best) ? marker : best, hit).dataset;
+  };
+  const spread = (event: ReactMouseEvent<HTMLElement>) => {
+    const sheet = plate.current, at = aimed(event);
+    if (!sheet) return;
+    const box = sheet.getBoundingClientRect();
+    ripple(sheet, (at ? Number(at.x) : (event.clientX - box.left) / box.width) * GRID.cols, (at ? Number(at.y) : (event.clientY - box.top) / box.height) * GRID.rows, Boolean(at));
+  };
+  const across = ({ x, y }: { x: number; y: number }) => ({ "data-tap": "pick", "data-x": (x / GRID.cols).toFixed(4), "data-y": (y / GRID.rows).toFixed(4) });
+
   const row = (city: Place, note: string, order: number) => <li key={`${view}-${city.code}`} style={{ "--row": `${order * 34}ms` } as CSSProperties}>
-    <button type="button" aria-pressed={selected === city.code} data-here={city.code === heading || undefined} onClick={() => setSelected(city.code)}
+    <button type="button" aria-pressed={selected === city.code} data-here={city.code === heading || undefined} {...across(view === "journey" ? markerSpot(city.code) : spot(city.code))} onClick={(event) => { setSelected(city.code); spread(event); }}
       onPointerEnter={() => setPointing(city.code)} onPointerLeave={() => setPointing(null)} onFocus={() => setPointing(city.code)} onBlur={() => setPointing(null)}>
-      <span className={s.code}>{city.code}</span><span className={s.name}>{city.title}</span><i className={s.leader} aria-hidden="true" /><span className={s.placeNote}>{note}</span>
+      <span className={s.code}>{city.code}</span><span className={s.name}>{city.title}</span><i className={s.leader} aria-hidden="true" /><span className={s.placeNote}>{note}</span><Tick />
     </button>
   </li>;
   const ranked = (rows: { key: string; name: string; count: number }[], title: string) => {
@@ -956,15 +1002,16 @@ export function PlacesMap() {
     </div>;
   };
 
-  return <div ref={root} className={s.placesMap} data-seen={seen || undefined} data-view={markers.view} data-sound="map" data-unmeasured="">
+  return <div ref={root} className={s.placesMap} data-seen={seen || undefined} data-view={markers.view} data-unmeasured="">
     <div className={s.mapHeader}>
       <h2 className={s.mapCaption} aria-live="polite">{caption}</h2>
       <Glide role="group" aria-label="Map view">
         {VIEWS.filter((item) => item.id !== "visitors" || presence.available).map((item) =>
-          <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => choose(item.id)}>{item.label}</button>)}
+          <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => choose(item.id)}>{item.label}<Tick /></button>)}
       </Glide>
     </div>
-    <div className={s.mapPlate}>
+    <div ref={plate} className={s.mapPlate} data-tap="quiet" onClick={spread}>
+      <Tick />
       <svg viewBox={`0 0 ${GRID.cols} ${GRID.rows}`} role="img" aria-label={label}>
         <defs>{DETAILS.map((detail) => <clipPath key={detail.letter} id={`${clipId}-${detail.letter}`}><circle cx={detail.lens.x} cy={detail.lens.y} r={detail.lens.r} /></clipPath>)}</defs>
         <Land sky={sky} />
@@ -1005,7 +1052,7 @@ export function PlacesMap() {
         const code = pin.code;
         return code
           ? <button key={`${markers.round}-${pin.key}`} type="button" className={s.marker} style={style} data-now={pin.now || undefined} data-leaving={markers.leaving || undefined}
-            data-here={code === heading || undefined} data-pointing={code === pointing || undefined} aria-pressed={selected === code} aria-label={pin.label} onClick={() => setSelected(code)}>{body}</button>
+            data-here={code === heading || undefined} data-pointing={code === pointing || undefined} aria-pressed={selected === code} aria-label={pin.label} data-code={code} {...across(pin)} onClick={(event) => setSelected((aimed(event)?.code as Code | undefined) ?? code)}>{body}<Tick /></button>
           : <span key={`${markers.round}-${pin.key}`} className={s.marker} style={style} data-now="" data-leaving={markers.leaving || undefined} role="img" aria-label={pin.label}>{body}</span>;
       })}
     </div>
@@ -1020,8 +1067,8 @@ export function PlacesMap() {
               : "Counting every visit, by city and country"}</p>
             {!tallies[range] && <ThinkingOrb state="searching" size={20} theme="light" aria-label="Counting visits" />}
             <Glide role="group" aria-label="Time range">
-              <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}>All time</button>
-              <button type="button" aria-pressed={range === "day"} onClick={() => setRange("day")}>24 h</button>
+              <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}>All time<Tick /></button>
+              <button type="button" aria-pressed={range === "day"} onClick={() => setRange("day")}>24 h<Tick /></button>
             </Glide>
           </div>
           {tally && (tally.total > 0
