@@ -8,6 +8,7 @@ import Glide from "./Glide";
 import Ledger, { EXPERIENCE, PROJECTS, type Entry } from "./Ledger";
 import Lit from "./Lit";
 import Portrait, { SHARE } from "./Portrait";
+import Range from "./Range";
 import Snow from "./Snow";
 
 const email = "sahassharma19@gmail.com";
@@ -106,5 +107,6 @@ export default function Portfolio() {
         <Ledger name={list.id} entries={list.entries} />
       </section>)}
     </main>
+    <Range />
   </div>;
 }
