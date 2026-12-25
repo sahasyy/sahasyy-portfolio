@@ -13,14 +13,14 @@ import { createShader } from "./shader";
 
 /*
  * The opening. A blank page with a soft cloud of light on it, lights chasing round inside; it gathers speed, and at
- * the drop bursts over the whole screen. It greets whoever is there by the hour and the sky where they are, a line to a
- * beat, says it is nice to meet them, and goes the way it came: back into the cloud, and the cloud out of sight, with the
- * page behind it. Inspired by Arc's first-launch animation.
+ * the drop bursts over the whole screen. It greets whoever is there by the hour, with a thought or with what is up in
+ * the sky where they are, a line to a beat, says it is glad they came, and goes the way it came: back into the cloud,
+ * and the cloud out of sight, with the page behind it. Inspired by Arc's first-launch animation.
  *
  * Nothing has to be pressed. The sound starts by itself where the browser allows that; most hold it back until there has
  * been a press, and then any press at all brings it in, in time. Escape and "Skip intro" leave at once.
  */
-const LINE = "Nice to meet you.";
+const LINE = "Glad you're here.";
 /** When the light starts to show, and how long it takes to go again, in seconds. */
 const RISE = .4, HOME = 3.1;
 
@@ -50,7 +50,9 @@ const PRESSES = ["click", "touchend", "keydown"] as const;
 function Stage({ onOver }: { onOver: () => void }) {
   const stage = useRef<HTMLDialogElement>(null);
   const finish = useRef(onOver);
-  const [said, setSaid] = useState(() => greet(new Date(), null));
+  // Picked once, so that a thought already chosen stays when word comes that there is nothing much in the sky.
+  const [luck] = useState(() => Math.random());
+  const [said, setSaid] = useState(() => greet(new Date(), null, luck));
   useEffect(() => { finish.current = onOver; });
 
   useEffect(() => {
@@ -71,7 +73,7 @@ function Stage({ onOver }: { onOver: () => void }) {
     const sound = createSound(() => clock);
     const asking = new AbortController();
     fetch("/api/sky", { signal: asking.signal }).then((answer) => answer.ok ? answer.json() : null).then((sky: Sky | null) => {
-      if (sky && clock < CUE.greet - .4) setSaid(greet(new Date(), sky));
+      if (sky && clock < CUE.greet - .4) setSaid(greet(new Date(), sky, luck));
     }).catch(() => { /* it goes by the clock alone */ });
 
     const size = () => {
@@ -96,6 +98,8 @@ function Stage({ onOver }: { onOver: () => void }) {
       shader.set("u_fill", going ? 0 : smooth(.06, .60, since)); shader.set("u_field", smooth(.24, .62, since) * (1 - smooth(.4, 1.7, going)));
       shader.set("u_swirl", way * swirl);
       shader.set("u_home", home);
+      // Night falls once the burst is over, and has lifted before the light goes: navy thinning out over white would be grey.
+      shader.set("u_night", smooth(.35, 1.6, since) * (1 - smooth(0, .7, going)));
       shader.draw();
     };
     const tick = (now: number) => {
@@ -134,7 +138,7 @@ function Stage({ onOver }: { onOver: () => void }) {
       document.removeEventListener("visibilitychange", seen);
       shader.dispose(); canvas.remove(); if (dialog.open) dialog.close();
     };
-  }, []);
+  }, [luck]);
 
   return <dialog ref={stage} className={o.stage} aria-label="Welcome" tabIndex={-1}>
     <p className={o.aloud} role="status">{said.hello} {said.line} {LINE}</p>
@@ -144,8 +148,9 @@ function Stage({ onOver }: { onOver: () => void }) {
     </p>
     <p className={`${o.words} ${o.meeting}`} aria-hidden="true"><Line text={LINE} beat={9} /></p>
     <button type="button" className={o.sound} aria-label="Turn the sound on"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" /></svg><Tick /></button>
-    {/* The weather's licence asks for this wherever it is shown. */}
-    {said.forecast && <a className={o.credit} href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com, CC BY 4.0, put into words here">Weather by Open-Meteo</a>}
+    {/* Both licences ask for this wherever what they gave is shown. */}
+    {said.from === "weather" && <a className={o.credit} href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com, CC BY 4.0, put into words here">Weather by Open-Meteo</a>}
+    {said.from === "comet" && <a className={o.credit} href="https://cobs.si/help/data_policy/" target="_blank" rel="noopener" title="Comet data by the COBS Comet Observation Database, CC BY-NC-SA 4.0, put into words here">Comet data by COBS</a>}
     <button type="button" className={o.skip} onClick={() => { buzz("tap"); onOver(); }}>Skip intro<Tick /></button>
   </dialog>;
 }
@@ -157,7 +162,7 @@ function Stage({ onOver }: { onOver: () => void }) {
 function Line({ text, beat }: { text: string; beat: number }) {
   let i = 0;
   return <span className={o.line} data-at={(CUE.drop + beat * BEAT).toFixed(3)} style={{ "--step": `${Math.min(42, 620 / text.length).toFixed(1)}ms` } as CSSProperties}>
-    {text.split(" ").map((word, w) => <Fragment key={w}>{w > 0 && " "}<span className={o.word}>
+    {text.replaceAll("'", "’").split(" ").map((word, w) => <Fragment key={w}>{w > 0 && " "}<span className={o.word}>
       {[...word].map((letter, l) => <span key={l} className={o.letter} style={{ "--i": i++ } as CSSProperties}>{letter}</span>)}
     </span></Fragment>)}
   </span>;
