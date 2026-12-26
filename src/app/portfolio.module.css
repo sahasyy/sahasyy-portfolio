@@ -87,6 +87,8 @@
 .land { position: relative; overflow: clip visible; }
 .land i { display: block; }
 .whole { position: relative; left: 50%; width: max(100%, calc(var(--column) / 128 * 214)); aspect-ratio: 512 / 225; max-height: min(78svh, max(46svh, (100svh - 96px - .44 * min(880px, 100vw)) * 1.8)); translate: -50%; }
+/* How far the sky goes on above the frame: up to the header once you are at the foot of the page, at any size of window, and never into the words above. */
+.air { position: absolute; bottom: 100%; width: 0; height: clamp(40px, 100svh - 100% - 32px, 332px); }
 .land canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease-out; }
 .land canvas[data-ready] { opacity: 1; }
 /* Where the canyon cannot be drawn, its sunset stands in for it. */
@@ -110,6 +112,7 @@
   .face { grid-row: 1; width: calc(var(--share) * 100%); }
   .panel { padding-top: 20px; }
   .foot { padding-top: 212px; }
+  .air { max-height: 164px; }
 }
 @media (max-width: 379px) { .brand { font-size: 23px; } }
 @media (max-width: 359px) { .navigation { gap: 8px; } .brand { font-size: 21px; } .navigation nav { margin-right: -7px; } }

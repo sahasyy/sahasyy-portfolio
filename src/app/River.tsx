@@ -18,7 +18,7 @@ const AREA = 4.2e5;                                  // the walls are drawn with
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export default function River() {
-  const land = useRef<HTMLDivElement>(null), column = useRef<HTMLElement>(null), [bare, setBare] = useState(false);
+  const land = useRef<HTMLDivElement>(null), column = useRef<HTMLElement>(null), air = useRef<HTMLElement>(null), [bare, setBare] = useState(false);
 
   useEffect(() => {
     const box = land.current;
@@ -37,11 +37,11 @@ export default function River() {
     const set = () => {
       const { width, height } = box.getBoundingClientRect(), cell = (column.current?.getBoundingClientRect().width ?? 0) / GRID.cols;
       if (!width || !height || !cell || !canyon || !sheet) return;
-      const over = above(width, height), sharp = Math.min(devicePixelRatio || 1, 3), whole = width * (height + over);
+      const sky = air.current?.offsetHeight ?? 0, over = above(width, height, sky), sharp = Math.min(devicePixelRatio || 1, 3), whole = width * (height + over);
       full = Math.min(1.5, sharp, Math.sqrt(AREA / whole));
       sheet.style.top = `${-over}px`; sheet.style.height = `${height + over}px`;
       // On a very large screen the dots are cut a little less finely than it could show.
-      canyon.size(width, height, over, cell, Math.min(sharp, Math.max(1, Math.sqrt(7e6 / whole))));
+      canyon.size(width, height, over, sky, cell, Math.min(sharp, Math.max(1, Math.sqrt(7e6 / whole))));
       draw();
     };
     const tick = (now: number) => {
@@ -74,7 +74,7 @@ export default function River() {
 
     const sizes = new ResizeObserver(set);           // drawn again before the window is next painted, so that it never shows an edge
     const near = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); });
-    begin(); sizes.observe(box); if (sheet) near.observe(sheet); near.observe(box);
+    begin(); sizes.observe(box); if (air.current) sizes.observe(air.current); if (sheet) near.observe(sheet); near.observe(box);
     still.addEventListener("change", run);
     return () => { end(); sizes.disconnect(); near.disconnect(); document.removeEventListener("visibilitychange", begin); still.removeEventListener("change", run); };
   }, []);
@@ -83,6 +83,7 @@ export default function River() {
     <div ref={land} className={s.land} data-bare={bare || undefined} role="img" aria-label="Flying down a river through a canyon, from morning to sunset to the northern lights">
       <i ref={column} className={s.container} />
       <i className={s.whole} />
+      <i ref={air} className={s.air} />
     </div>
   </footer>;
 }

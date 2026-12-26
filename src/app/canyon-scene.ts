@@ -208,7 +208,7 @@ void main() {
   } else {
     float late = smoothstep(.5, 1., u_shown);
     if (u_overcast > .01) c = clouds(p) * vec4(1., 1., 1., u_overcast);
-    c.a *= 1. - smoothstep(u_end.x, mix(u_end.x, u_end.y, .5), p.y);    // the clouds are gone before the sky is pale
+    c.a *= 1. - smoothstep(u_end.x, min(.58, u_end.y * .55), p.y);    // the clouds are gone before the sky is pale
     c.rgb *= c.a;
     // These are light, and light is added: they may cover next to nothing, or against the pale of the upper sky they would be dark.
     if (u_aurora > .003) { float glow = min(1., lights(p) * 1.2); c = c * (1. - glow * .3) + glow * vec4(min(u_glow * (.8 + .5 * glow * glow), 1.), .3); }
@@ -242,7 +242,7 @@ vec3 shown(vec3 c) {
 
 // The sky, and how much of it there still is before it is the page.
 vec4 sky(vec2 p) {
-  float t = clamp(1. - p.y / ${HORIZON}, 0., 1.), rise = pow(t * .95, 1.6);
+  float t = clamp(1. - p.y / (u_end.y * .54), 0., 1.), rise = pow(t * .95, 1.6);
   vec3 c = mix(u_top, u_low, rise) + u_low * u_warm * .34 * exp(-max(p.y, 0.) * 5.5 - p.x * p.x * 9.);      // and a glow where the river ends
   vec2 to = p - u_sun.xy;
   float away = length(to) / .052, bright = smoothstep(.5, 1., u_shown) * u_sun.z;
@@ -323,10 +323,8 @@ export const clock = (seconds: number) => {
   return { hour: (part + .6 / (4 * Math.PI) * Math.sin(4 * Math.PI * part)) * 24, night: Math.floor(days - .75) };
 };
 
-/** How far above the frame's top the sky goes on before it is the page, in heights of the frame. No further, or it would show behind the header. */
-const beyond = (height: number) => Math.min(.48, 236 / height);
 /** How far above the frame's top there is something to draw: the sky, or the walls at the edges of a wide picture, whichever way the river bends. */
-export const above = (width: number, height: number) => Math.ceil(height * Math.max(beyond(height) + .01, .73 * (LENS * width / height / 2 + .16) - HORIZON + .06));
+export const above = (width: number, height: number, sky: number) => Math.ceil(Math.max(sky + 2, height * (.73 * (LENS * width / height / 2 + .16) - HORIZON + .06)));
 
 export type Moment = { hour: number; violet: boolean; travelled: number; time: number; eye: number; shown: number };
 export type Canyon = NonNullable<ReturnType<typeof createCanyon>>;
@@ -374,13 +372,13 @@ export function createCanyon(canvas: HTMLCanvasElement) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, sheet.frame); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sheet.it, 0);
   };
 
-  let width = 0, height = 0, tall = 0, cell = 0, ratio = 1;
+  let width = 0, height = 0, tall = 0, air = 0, cell = 0, ratio = 1;
   const steps = Array.from({ length: SLICES }, (_, i) => NEAR * GROWTH ** i), bends = new Float32Array(SLICES);
   return {
     ready,
-    /** `h` is the frame's height and `over` what is drawn above it, in css pixels; `dot` is one cell of the map's grid. */
-    size(w: number, h: number, over: number, dot: number, sharp: number) {
-      width = w; height = h + over; tall = h; cell = dot; ratio = sharp;
+    /** `h` is the frame's height, `over` what is drawn above it and `sky` how far up that the sky goes before it is the page, in css pixels; `dot` is one cell of the map's grid. */
+    size(w: number, h: number, over: number, sky: number, dot: number, sharp: number) {
+      width = w; height = h + over; tall = h; air = sky; cell = dot; ratio = sharp;
       const across = Math.round(w * sharp), down = Math.round(height * sharp);
       if (canvas.width !== across || canvas.height !== down) { canvas.width = across; canvas.height = down; }
     },
@@ -392,7 +390,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
       // The sun goes round in a small flat ring about the end of the river.
       const turn = (hour - 6) / 12 * Math.PI, up = Math.sin(turn), sunY = .162 * up, there = smooth(-.068, -.05, sunY);
       const light = 1 - smooth(.75, 1.15, .5 - (up - .025) * 1.558), warm = light * mix(.35, .85, 1 - smooth(0, .1, sunY));
-      const end = HORIZON + beyond(tall), z = travelled % LAP, way = heading(z), cols = Math.ceil(width / 2 / cell) * 2, rows = Math.ceil(height / cell);
+      const end = HORIZON + air / tall, z = travelled % LAP, way = heading(z), cols = Math.ceil(width / 2 / cell) * 2, rows = Math.ceil(height / cell);
       for (let k = 0; k < SLICES; k++) bends[k] = bend(z + steps[k]);
       room(sheets[0], Math.max(2, Math.round(width * detail)), Math.max(2, Math.round(height * detail)));
       room(sheets[1], cols, rows);
@@ -403,7 +401,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
         gl.viewport(0, 0, sheet?.w ?? canvas.width, sheet?.h ?? canvas.height);
         gl.uniform1i(at("u_noise"), 0); gl.uniform1i(at("u_walls"), 1); gl.uniform1i(at("u_dots"), 2);
         gl.uniform2f(at("u_size"), width, height); gl.uniform2f(at("u_grid"), cols, rows); gl.uniform2f(at("u_way"), Math.cos(way), Math.sin(way));
-        one("u_tall", tall); gl.uniform2f(at("u_end"), .1, end); one("u_cell", cell); one("u_sharp", 1 / ratio); one("u_pixel", height / tall / sheets[0].h);
+        one("u_tall", tall); gl.uniform2f(at("u_end"), end * .095, end); one("u_cell", cell); one("u_sharp", 1 / ratio); one("u_pixel", height / tall / sheets[0].h);
         one("u_edge", ratio * width / sheets[0].w); one("u_on", z); one("u_cam", bend(z)); one("u_eye", eye); one("u_time", time); one("u_shown", shown); gl.uniform1fv(at("u_bend"), bends);
         three("u_top", top); three("u_low", low); three("u_cloud", cloud); three("u_upR", upR); three("u_midR", midR); three("u_rimR", rimR); three("u_upL", upL); three("u_midL", midL); three("u_rimL", rimL);
         three("u_sun", [-.0864 * Math.cos(turn), sunY, there]); three("u_sunInk", [1, mix(.97, .93, warm / .85), mix(.9, .62, warm / .85)]);
