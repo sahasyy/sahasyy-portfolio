@@ -98,7 +98,7 @@ export default function Range() {
   }, []);
 
   return <footer className={s.range}>
-    <div ref={land} className={s.land}>
+    <div ref={land} className={s.land} data-range="">
       <i ref={column} className={s.container} />
       <i ref={whole} className={s.whole} />
       <canvas ref={canvas} role="img" aria-label="The Teton Range behind a meadow and pine trees, drawn in the same dots as the map" />

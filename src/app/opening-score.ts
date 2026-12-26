@@ -37,7 +37,7 @@ const WAITING = [[.3, 50], [.8, 62], [1.3, 57], [2.7, 67], [3.7, 64], [4.8, 69]]
 /** High bells, in half beats from the start. */
 const BELLS = [[2, 86], [5, 93], [6, 91], [8, 86], [9, 88], [11, 98], [12, 93], [14, 86], [15, 91], [17, 95], [18, 93], [19, 98], [20, 91], [21, 98]];
 /** Kicks after the drop, in sixteenths. The first two fall inside the slide. */
-const KICKS = [1, 2, 8, 14, 17, 18, 22, 28, 33, 34, 38, 41, 42, 46, 53, 54, 56];
+export const KICKS = [1, 2, 8, 14, 17, 18, 22, 28, 33, 34, 38, 41, 42, 46, 53, 54, 56];
 
 /** Writes the whole piece into a context, starting at its zero. */
 export function compose(ctx: BaseAudioContext) {

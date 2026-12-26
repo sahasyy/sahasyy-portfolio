@@ -12,28 +12,48 @@
 .stage[open] { display: grid; place-items: center; }
 .stage > * { grid-area: 1 / 1; }
 .stage::backdrop { background: none; }
-/* From the burst on the light covers everything, so the page can already be put together underneath. */
-.stage:not([data-step="drift"], [data-step="burst"]) { background: none; }
+/* From the burst on the light covers everything, so the page can be put together underneath, at a moment when it is not in the way. */
+.stage[data-through] { background: none; }
 .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* Nothing on the page moves until the opening is gone, which keeps the light smooth. */
 .stage ~ * *, .stage ~ * *::before, .stage ~ * *::after { animation-play-state: paused !important; }
 
 .words {
-  position: relative; margin: 0; padding: 0 24px; text-align: center; text-wrap: balance; visibility: hidden;
+  position: relative; margin: 0; padding: 0 24px; text-align: center; text-wrap: balance; pointer-events: none;
   font: 700 clamp(29px, 4.5cqw, 58px)/1.22 var(--font-sans), sans-serif; letter-spacing: -.022em;
 }
 .line { display: block; }
 .word { display: inline-block; white-space: nowrap; }
-.letter { display: inline-block; opacity: 0; }
-.line[data-on] .letter { animation: rise .7s cubic-bezier(.2, .75, .25, 1) calc(var(--i) * var(--step)) both; }
-.stage:is([data-step="greet"], [data-step="hush"]) .greeting, .stage:is([data-step="meet"], [data-step="leave"]) .meeting { visibility: visible; }
-/* They go as they came, in a wave: quickly where the next line is waiting, slowly at the end. */
-.stage[data-step="hush"] .greeting .letter { animation: lift .42s ease-in calc(var(--i) * var(--step) * .22) both; }
-.stage[data-step="leave"] .meeting .letter { animation: lift .8s cubic-bezier(.45, 0, .7, .6) calc(var(--i) * var(--step) * .7) both; }
+/*
+ * Every letter is there three times, sharp, a little soft and very soft, and comes up out of the last into the first. Nothing
+ * is blurred while it moves: all three are drawn once, long before they are wanted, and from then on only moved and faded,
+ * which a phone does without a thought.
+ */
+.letter { position: relative; display: inline-block; }
+.letter > span { display: inline-block; }
+/* Safari draws nothing round writing that is not there at all, so there is a trace of it. */
+.letter::before, .letter::after { content: attr(data-soft); position: absolute; left: 0; top: 0; color: rgb(255 255 255 / .01); text-shadow: 0 0 .3em #fff; }
+.letter::after { text-shadow: 0 0 .1em #fff; }
+.letter > span, .letter::before, .letter::after { opacity: 0; will-change: transform, opacity; }
+.line[data-on] .letter > span { animation: rise .7s linear calc(var(--i) * var(--step)) both; }
+.line[data-on] .letter::after { animation: rise-near .7s linear calc(var(--i) * var(--step)) both; }
+.line[data-on] .letter::before { animation: rise-far .7s linear calc(var(--i) * var(--step)) both; }
+/* A line that has gone stays gone. */
+.stage:is([data-step="hush"], [data-step="meet"], [data-step="leave"]) .greeting .letter > span { animation: lift .42s linear calc(var(--i) * var(--step) * .22) both; }
+.stage:is([data-step="hush"], [data-step="meet"], [data-step="leave"]) .greeting .letter::after { animation: lift-near .42s linear calc(var(--i) * var(--step) * .22) both; }
+.stage:is([data-step="hush"], [data-step="meet"], [data-step="leave"]) .greeting .letter::before { animation: lift-far .42s linear calc(var(--i) * var(--step) * .22) both; }
+.stage[data-step="leave"] .meeting .letter > span { animation: lift .8s linear calc(var(--i) * var(--step) * .7) both; }
+.stage[data-step="leave"] .meeting .letter::after { animation: lift-near .8s linear calc(var(--i) * var(--step) * .7) both; }
+.stage[data-step="leave"] .meeting .letter::before { animation: lift-far .8s linear calc(var(--i) * var(--step) * .7) both; }
 
-/* The letters come up from below and out of a blur, one just behind the other; they go on up the same way. */
-@keyframes rise { from { opacity: 0; translate: 0 .7em; filter: blur(.24em); } to { opacity: 1; translate: none; filter: none; } }
-@keyframes lift { from { opacity: 1; translate: none; filter: none; } to { opacity: 0; translate: 0 -.5em; filter: blur(.2em); } }
+/* The letters come up from below and into focus, one just behind the other, and go on up the same way. The three strengths at
+   each moment are the ones that together come nearest to a letter blurred by that much, so what plays them is linear. */
+@keyframes rise { 0% { opacity: 0; transform: translateY(.7em); } 5% { opacity: 0; transform: translateY(.569em); } 10% { opacity: 0; transform: translateY(.446em); } 16% { opacity: 0; transform: translateY(.322em); } 23% { opacity: 0; transform: translateY(.217em); } 31% { opacity: .037; transform: translateY(.14em); } 40% { opacity: .463; transform: translateY(.086em); } 52% { opacity: .827; transform: translateY(.044em); } 66% { opacity: .959; transform: translateY(.018em); } 82% { opacity: .994; transform: translateY(.004em); } 100% { opacity: 1; transform: translateY(0); } }
+@keyframes rise-near { 0% { opacity: 0; transform: translateY(.7em); } 5% { opacity: 0; transform: translateY(.569em); } 10% { opacity: 0; transform: translateY(.446em); } 16% { opacity: .125; transform: translateY(.322em); } 23% { opacity: .453; transform: translateY(.217em); } 31% { opacity: .787; transform: translateY(.14em); } 40% { opacity: .669; transform: translateY(.086em); } 52% { opacity: .303; transform: translateY(.044em); } 66% { opacity: .062; transform: translateY(.018em); } 82% { opacity: 0; transform: translateY(.004em); } 100% { opacity: 0; transform: translateY(0); } }
+@keyframes rise-far { 0% { opacity: 0; transform: translateY(.7em); } 5% { opacity: .164; transform: translateY(.569em); } 10% { opacity: .359; transform: translateY(.446em); } 16% { opacity: .473; transform: translateY(.322em); } 23% { opacity: .325; transform: translateY(.217em); } 31% { opacity: 0; transform: translateY(.14em); } 40% { opacity: 0; transform: translateY(.086em); } 52% { opacity: 0; transform: translateY(.044em); } 66% { opacity: 0; transform: translateY(.018em); } 82% { opacity: 0; transform: translateY(.004em); } 100% { opacity: 0; transform: translateY(0); } }
+@keyframes lift { 0% { opacity: 1; transform: translateY(0); } 12% { opacity: .968; transform: translateY(-.012em); } 24% { opacity: .764; transform: translateY(-.043em); } 36% { opacity: .273; transform: translateY(-.089em); } 48% { opacity: 0; transform: translateY(-.147em); } 60% { opacity: 0; transform: translateY(-.215em); } 70% { opacity: 0; transform: translateY(-.277em); } 80% { opacity: 0; transform: translateY(-.346em); } 90% { opacity: 0; transform: translateY(-.42em); } 100% { opacity: 0; transform: translateY(-.5em); } }
+@keyframes lift-near { 0% { opacity: 0; transform: translateY(0); } 12% { opacity: .039; transform: translateY(-.012em); } 24% { opacity: .366; transform: translateY(-.043em); } 36% { opacity: .719; transform: translateY(-.089em); } 48% { opacity: .622; transform: translateY(-.147em); } 60% { opacity: .281; transform: translateY(-.215em); } 70% { opacity: .094; transform: translateY(-.277em); } 80% { opacity: .016; transform: translateY(-.346em); } 90% { opacity: 0; transform: translateY(-.42em); } 100% { opacity: 0; transform: translateY(-.5em); } }
+@keyframes lift-far { 0% { opacity: 0; transform: translateY(0); } 12% { opacity: 0; transform: translateY(-.012em); } 24% { opacity: 0; transform: translateY(-.043em); } 36% { opacity: 0; transform: translateY(-.089em); } 48% { opacity: .13; transform: translateY(-.147em); } 60% { opacity: .359; transform: translateY(-.215em); } 70% { opacity: .391; transform: translateY(-.277em); } 80% { opacity: .305; transform: translateY(-.346em); } 90% { opacity: .153; transform: translateY(-.42em); } 100% { opacity: 0; transform: translateY(-.5em); } }
 
 /* Both stay out of the way: a grey word on the blank page, white once the light is behind it. */
 .skip, .sound {

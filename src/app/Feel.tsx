@@ -54,6 +54,24 @@ export function Tick() {
   </label> : null;
 }
 
+/**
+ * The one other way an iPhone can be felt: a finger resting on a switch gets a tick each time it is carried across to the
+ * switch's other side. So this lies under the finger, over everything it is put in, as one large unseen switch; and `drum`
+ * throws it from one side of the finger to the other. The tick comes with the finger's next movement, and a finger that is
+ * holding on to a phone is never quite still. A touch that is only a tap is felt once, as anywhere.
+ */
+export function Skin({ ref }: { ref: RefObject<HTMLInputElement | null> }) {
+  const wanted = useSyncExternalStore(never, isIPhone, () => false);
+  return wanted ? <input ref={ref} type="checkbox" {...{ switch: "" }} className={c.skin} tabIndex={-1} aria-hidden="true"
+    onTouchStart={({ currentTarget: skin }) => { skin.checked = false; skin.dataset.side = "under"; }}
+    onTouchEnd={({ currentTarget: skin }) => { delete skin.dataset.side; }} onTouchCancel={({ currentTarget: skin }) => { delete skin.dataset.side; }} /> : null;
+}
+/** One beat in the hand, this many milliseconds long where a phone lets that be said. Nothing is felt before a first touch. */
+export function drum(skin: HTMLInputElement | null, long: number) {
+  if (skin) { if (skin.dataset.side) skin.dataset.side = skin.dataset.side === "left" ? "right" : "left"; return; }
+  try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(long); } catch { /* no motor */ }
+}
+
 /** Turns the sounds off and on, for good. */
 export function Mute() {
   const on = useSyncExternalStore(sounds.listen, sounds.on, () => true);

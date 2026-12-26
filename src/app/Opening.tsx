@@ -2,12 +2,12 @@
 
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { buzz } from "./answer";
-import { Tick } from "./Feel";
+import { Skin, Tick, drum } from "./Feel";
 import { greet, type Sky } from "./greeting";
 import o from "./opening.module.css";
 import { BLANK } from "./opening-blank";
 import { SCENE } from "./opening-scene";
-import { BEAT, CUE } from "./opening-score";
+import { BEAT, CUE, KICKS } from "./opening-score";
 import { createSound } from "./opening-sound";
 import { createShader } from "./shader";
 
@@ -33,6 +33,8 @@ let due: boolean | undefined;
 const isDue = () => (due ??= document.getElementById(BLANK) !== null && getComputedStyle(document.body).visibility === "hidden");
 const never = () => () => {};
 const unveil = () => document.getElementById(BLANK)?.remove();
+/** What moves on the page behind (Snow.tsx, Lit.tsx) waits while this is said, so that a phone has only the opening to draw. */
+const busy = (on: boolean) => { document.documentElement.toggleAttribute("data-opening", on); };
 
 export default function Opening() {
   const showing = useSyncExternalStore(never, isDue, () => false);
@@ -44,11 +46,15 @@ type Step = "drift" | "burst" | "greet" | "hush" | "meet" | "leave";
 const STEPS: [Step, number][] = [["burst", CUE.drop], ["greet", CUE.greet - .1], ["hush", CUE.hush], ["meet", CUE.meet - .1], ["leave", CUE.leave]];
 /** A line starts this long ahead of its beat, so that its first letters are there when the beat is. */
 const LEAD = .06;
+/** Once the words have settled and nothing else is going on, the page starts to be put together under the light. */
+const THROUGH = CUE.drop + 6 * BEAT;
+/** The opening can be felt too, in the same beats as it is heard: a slow pulse, quicker as it draws in, the drop, and then the kicks. When, and how long. */
+const PULSES: [number, number][] = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 9.5, 10, 10.33, 10.67].map((beat): [number, number] => [beat * BEAT, 8]), [CUE.drop, 32], ...KICKS.slice(1).map((step): [number, number] => [CUE.drop + step * BEAT / 4, 14])];
 /** What browsers count as a press. A phone may send only the second. */
 const PRESSES = ["click", "touchend", "keydown"] as const;
 
 function Stage({ onOver }: { onOver: () => void }) {
-  const stage = useRef<HTMLDialogElement>(null);
+  const stage = useRef<HTMLDialogElement>(null), skin = useRef<HTMLInputElement>(null);
   const finish = useRef(onOver);
   // Picked once, so that a thought already chosen stays when word comes that there is nothing much in the sky.
   const [luck] = useState(() => Math.random());
@@ -69,7 +75,7 @@ function Stage({ onOver }: { onOver: () => void }) {
     const way = chance(-1, 1) < 0 ? -1 : 1, throws = [[0, chance(1, 1.6)], [4, chance(.35, .8)], [8, chance(.35, .8)], [10, chance(.2, .5)]], drift = [chance(0, 6), chance(0, 6)];
     shader.set("u_seed", chance(0, 60)); shader.set("u_way", way);
 
-    let clock = 0, next = 0, last = performance.now(), frame = 0, turn = 0, tall = 1;
+    let clock = 0, next = 0, pulse = 0, last = performance.now(), frame = 0, turn = 0, tall = 1;
     const sound = createSound(() => clock);
     const asking = new AbortController();
     fetch("/api/sky", { signal: asking.signal }).then((answer) => answer.ok ? answer.json() : null).then((sky: Sky | null) => {
@@ -112,6 +118,9 @@ function Stage({ onOver }: { onOver: () => void }) {
       turn += passed * (2.1 + .7 * smooth(CUE.gather, CUE.wind, clock) + 4 * smooth(CUE.wind, CUE.drop, clock) * (1 - smooth(CUE.drop, CUE.drop + .5, clock)));
       while (next < STEPS.length && clock >= STEPS[next][1]) dialog.dataset.step = STEPS[next++][0];
       for (const line of dialog.querySelectorAll<HTMLElement>("[data-at]:not([data-on])")) if (clock >= Number(line.dataset.at) - LEAD) line.dataset.on = "";
+      for (; pulse < PULSES.length && clock >= PULSES[pulse][0]; pulse++) if (clock - PULSES[pulse][0] < .1) drum(skin.current, PULSES[pulse][1]);
+      if (clock >= THROUGH) dialog.dataset.through = "";
+      if (clock >= CUE.leave + 1) busy(false);
       dialog.toggleAttribute("data-held", sound.held && clock > 1.2);
       draw();
       if (clock >= CUE.leave + HOME) { cancelAnimationFrame(frame); finish.current(); }
@@ -119,21 +128,23 @@ function Stage({ onOver }: { onOver: () => void }) {
 
     const wake = () => sound.wake();
     const shut = () => { if (!dialog.open) finish.current(); };    // Escape. The event is late, so make sure it is still true.
-    const hold = (event: Event) => event.preventDefault();          // the page behind stays where it is
+    const hold = (event: Event) => { if (event.target !== skin.current) event.preventDefault(); };   // the page behind stays where it is; a switch sees to that itself
+    const touched = (event: Event) => { if (!(event.target instanceof Element && event.target.closest("a, button"))) buzz("tap"); };
     const seen = () => { last = performance.now(); sound.pause(document.hidden); };
     const watch = new ResizeObserver(() => { size(); draw(); });
 
+    busy(true);
     if (!dialog.open) dialog.showModal();
     unveil();                                                      // covered from here on, and drawn while there is nothing to see yet
     dialog.focus({ preventScroll: true });                         // not the first button, or Enter would press it
     size(); dialog.dataset.step = "drift"; watch.observe(dialog);
-    for (const press of PRESSES) dialog.addEventListener(press, wake); dialog.addEventListener("close", shut);
+    for (const press of PRESSES) dialog.addEventListener(press, wake); dialog.addEventListener("close", shut); dialog.addEventListener("click", touched);
     dialog.addEventListener("wheel", hold, { passive: false }); dialog.addEventListener("touchmove", hold, { passive: false });
     document.addEventListener("visibilitychange", seen);
     frame = requestAnimationFrame(tick);
     return () => {
-      cancelAnimationFrame(frame); watch.disconnect(); asking.abort(); sound.close(clock >= CUE.leave ? 0 : .5);
-      for (const press of PRESSES) dialog.removeEventListener(press, wake); dialog.removeEventListener("close", shut);
+      busy(false); cancelAnimationFrame(frame); watch.disconnect(); asking.abort(); sound.close(clock >= CUE.leave ? 0 : .5);
+      for (const press of PRESSES) dialog.removeEventListener(press, wake); dialog.removeEventListener("close", shut); dialog.removeEventListener("click", touched);
       dialog.removeEventListener("wheel", hold); dialog.removeEventListener("touchmove", hold);
       document.removeEventListener("visibilitychange", seen);
       shader.dispose(); canvas.remove(); if (dialog.open) dialog.close();
@@ -147,10 +158,11 @@ function Stage({ onOver }: { onOver: () => void }) {
       <Line text={said.line} beat={2} />
     </p>
     <p className={`${o.words} ${o.meeting}`} aria-hidden="true"><Line text={LINE} beat={9} /></p>
+    <Skin ref={skin} />
     <button type="button" className={o.sound} aria-label="Turn the sound on"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" /></svg><Tick /></button>
     {/* Both licences ask for this wherever what they gave is shown. */}
-    {said.from === "weather" && <a className={o.credit} href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com, CC BY 4.0, put into words here">Weather by Open-Meteo</a>}
-    {said.from === "comet" && <a className={o.credit} href="https://cobs.si/help/data_policy/" target="_blank" rel="noopener" title="Comet data by the COBS Comet Observation Database, CC BY-NC-SA 4.0, put into words here">Comet data by COBS</a>}
+    {said.from === "weather" && <a className={o.credit} href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com, CC BY 4.0, put into words here">Weather by Open-Meteo<Tick /></a>}
+    {said.from === "comet" && <a className={o.credit} href="https://cobs.si/help/data_policy/" target="_blank" rel="noopener" title="Comet data by the COBS Comet Observation Database, CC BY-NC-SA 4.0, put into words here">Comet data by COBS<Tick /></a>}
     <button type="button" className={o.skip} onClick={() => { buzz("tap"); onOver(); }}>Skip intro<Tick /></button>
   </dialog>;
 }
@@ -163,7 +175,7 @@ function Line({ text, beat }: { text: string; beat: number }) {
   let i = 0;
   return <span className={o.line} data-at={(CUE.drop + beat * BEAT).toFixed(3)} style={{ "--step": `${Math.min(42, 620 / text.length).toFixed(1)}ms` } as CSSProperties}>
     {text.replaceAll("'", "’").split(" ").map((word, w) => <Fragment key={w}>{w > 0 && " "}<span className={o.word}>
-      {[...word].map((letter, l) => <span key={l} className={o.letter} style={{ "--i": i++ } as CSSProperties}>{letter}</span>)}
+      {[...word].map((letter, l) => <span key={l} className={o.letter} data-soft={letter} style={{ "--i": i++ } as CSSProperties}><span>{letter}</span></span>)}
     </span></Fragment>)}
   </span>;
 }

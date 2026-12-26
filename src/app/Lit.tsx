@@ -38,7 +38,7 @@ export default function Lit({ children }: { children: ReactNode }) {
     const draw = () => { shader.set("u_time", time); shader.draw(); };
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
-      if (now - last < FRAME - 4) return;
+      if (now - last < FRAME - 4 || document.documentElement.hasAttribute("data-opening")) return;
       // Its own clock, which only runs while it is being drawn: after a pause (scrolled away, another tab) it carries on from
       // where it was, and does not jump to where it would have been.
       const passed = Math.min(now - last, 100) / 1000; last = now;

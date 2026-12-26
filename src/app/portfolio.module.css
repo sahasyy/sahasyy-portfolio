@@ -78,9 +78,10 @@
  * The mountains at the foot of the page, a good way below the rest, and at the bottom of the window when a tab is short.
  * .whole is the size the picture would have in full: the width of the window, or on a narrow one 214 of the map's cells, so
  * that a phone sees the middle of the range and not a thumbnail of it. Range.tsx fills what shows of it with dots. On a wide
- * window that would be taller than the screen, so there it is cut off at the foot, among the pines.
+ * window that would be taller than the screen, so there it is cut off at the foot, among the pines. It stands behind the
+ * snow, which is at -1, so that the snow falls in front of it.
  */
-.range { margin-top: auto; padding-top: 176px; pointer-events: none; }
+.range { position: relative; z-index: -2; margin-top: auto; padding-top: 176px; pointer-events: none; }
 .land { position: relative; overflow: hidden; }
 .land i { display: block; }
 .whole { position: relative; left: 50%; width: max(100%, calc(var(--column) / 128 * 214)); aspect-ratio: 512 / 225; max-height: 78svh; translate: -50%; }

@@ -1,164 +1,157 @@
 "use client";
 
-import { Liquid } from "liquid-gooey";
-import { useEffect, useId, useRef, useState, type HTMLAttributes, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type RefObject } from "react";
 import g from "./glide.module.css";
 
 type Label = { text: string; x: number; y: number };
 type Spot = { x: number; y: number; w: number; h: number };
+/** Where the two ends of the drop are, and how fast each is going, in pixels and pixels a second. */
+type Ends = { l: number; r: number; vl: number; vr: number };
+type Parts = Record<"drop" | "tail" | "shade" | "left" | "middle" | "right" | "from" | "to" | "row", HTMLElement>;
+type Pose = Record<keyof Parts, string>;
+
+/** The end in front is on a tight spring and the one behind on a slack one, so that it stretches as it sets off: how tight, and how damped. */
+const FRONT = [25, .8], BACK = [15.5, .88], TAIL = [13, 1];
+/** How far the glass swells on the way, how much what is under it is magnified there, and how much thinner it gets for being stretched. */
+const SWELL = .13, LENS = .1, THIN = .2;
+/** Frames worked out for each second, and the steps each one is worked out in. */
+const RATE = 60, STEPS = 4;
+/** The middle reaches this far in under the two ends, so that no line shows where they meet. */
+const LAP = 3;
+/** What is seen through the glass stops this far inside its two ends. */
+const EDGE = 2;
+/** The tail is drawn this long, and then drawn out or pushed in. */
+const TAIL_LONG = 100;
 
 /**
- * A row of choices with one drop of liquid glass under the chosen one. Whichever child is marked aria-current or
- * aria-pressed="true" has it; when the mark moves, the drop runs after it. The liquid is liquid-gooey, from libraries.dev;
- * the glass follows Apple's, by way of rdev/liquid-glass-react.
+ * A row of choices with one drop of liquid glass over the chosen one. Whichever child is marked aria-current or
+ * aria-pressed="true" has it; when the mark moves, the drop runs after it, and what it passes over is seen through it, blue
+ * and a little larger. The glass follows Apple's.
+ *
+ * A phone has other things to do as a tab changes, so nothing here is worked out while the drop is moving. The whole run is
+ * worked out as it sets off, and handed over as plain moves and stretches of a few pictures, which the graphics chip plays
+ * by itself. That is why the drop comes in pieces: two round ends that only move, and a middle that is stretched between them.
  */
 export default function Glide({ children, className = "", ...rest }: HTMLAttributes<HTMLDivElement>) {
-  const root = useRef<HTMLDivElement>(null), pill = useRef<HTMLElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
 
   useEffect(() => {
-    const group = root.current;
-    if (!group) return;
+    const row = root.current;
+    if (!row) return;
     const find = () => {
-      const on = group.querySelector<HTMLElement>('[aria-current], [aria-pressed="true"]');
+      const on = row.querySelector<HTMLElement>('[aria-current], [aria-pressed="true"]');
       if (!on?.offsetWidth) { setSpot(null); return; }
       const next = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
       setSpot((now) => now && now.x === next.x && now.y === next.y && now.w === next.w && now.h === next.h ? now : next);
-      setLabels((now) => { const read = written(group); return JSON.stringify(now) === JSON.stringify(read) ? now : read; });
+      const read = [...row.querySelectorAll<HTMLElement>("a, button")].map((choice) => ({ text: choice.textContent ?? "", x: choice.offsetLeft, y: choice.offsetTop }));
+      setLabels((now) => JSON.stringify(now) === JSON.stringify(read) ? now : read);
     };
     // The first look comes from the observer itself, and again whenever a label changes width (a font arriving, a phone turning).
     const sizes = new ResizeObserver(find);
-    sizes.observe(group);
-    group.querySelectorAll("a, button").forEach((choice) => sizes.observe(choice));
+    sizes.observe(row);
+    row.querySelectorAll("a, button").forEach((choice) => sizes.observe(choice));
     const marks = new MutationObserver(find);
-    marks.observe(group, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-current", "aria-pressed"] });
+    marks.observe(row, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-current", "aria-pressed"] });
     // The light on the rim comes from wherever the mouse is.
     const shine = ({ pointerType, clientX, clientY }: PointerEvent) => {
-      if (pointerType !== "mouse" || !pill.current) return;
-      const box = pill.current.getBoundingClientRect();
-      group.style.setProperty("--light", `${Math.round(Math.atan2(clientY - box.y - box.height / 2, clientX - box.x - box.width / 2) * 180 / Math.PI + 90)}deg`);
+      const box = pointerType === "mouse" && row.querySelector('[data-part="middle"]')?.getBoundingClientRect();
+      if (box) row.style.setProperty("--light", `${Math.round(Math.atan2(clientY - box.y - box.height / 2, clientX - box.x - box.width / 2) * 180 / Math.PI + 90)}deg`);
     };
-    group.addEventListener("pointermove", shine, { passive: true });
-    return () => { sizes.disconnect(); marks.disconnect(); group.removeEventListener("pointermove", shine); };
+    row.addEventListener("pointermove", shine, { passive: true });
+    return () => { sizes.disconnect(); marks.disconnect(); row.removeEventListener("pointermove", shine); };
   }, []);
 
-  // Set off, it swells a little off the page, and settles as it lands.
-  const place = spot && `${spot.x},${spot.y}`, was = useRef(place);
-  useEffect(() => {
-    if (place && was.current && place !== was.current && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      pill.current?.animate({ scale: ["1", "1.05 1.16", "1"] }, { duration: 520, easing: "cubic-bezier(.3, .7, .3, 1)" });
-    was.current = place;
-  }, [place]);
-
-  return <div ref={root} className={`${g.glide} ${className}`} {...rest}>
-    <Liquid className={g.liquid} fill="var(--pill, #eceefe)" blur={5}>
-      {spot && <Liquid.Item effect="move" move={{ springiness: .62, wobble: .28, trail: .5 }}>
-        <i ref={pill} className={g.pill} aria-hidden="true" style={{ width: spot.w, height: spot.h, transform: `translate(${spot.x}px, ${spot.y}px)` }} />
-      </Liquid.Item>}
-      {children}
-      {spot && <Glass group={root} labels={labels} />}
-    </Liquid>
+  return <div ref={root} className={`${g.glide} ${className}`} data-glass={spot ? "" : undefined} {...rest}>
+    {children}
+    {spot && <Drop row={root} spot={spot} labels={labels} />}
   </div>;
 }
 
-/** What each choice says, and where the line it stands on begins. */
-function written(group: HTMLElement): Label[] {
-  const pen = document.createElement("canvas").getContext("2d");
-  return [...group.querySelectorAll<HTMLElement>("a, button")].map((choice) => {
-    const style = getComputedStyle(choice), px = (value: string) => parseFloat(value) || 0;
-    if (pen) pen.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    const { fontBoundingBoxAscent: up = 0, fontBoundingBoxDescent: down = 0 } = pen?.measureText("x") ?? {};
-    return { text: choice.textContent ?? "", x: choice.offsetLeft + px(style.paddingLeft), y: choice.offsetTop + px(style.paddingTop) + (px(style.lineHeight) + up - down) / 2 };
-  });
-}
+function Drop({ row, spot, labels }: { row: RefObject<HTMLDivElement | null>; spot: Spot; labels: Label[] }) {
+  const { x, y, w, h } = spot;
+  /** How much of the glass each end is: all of its curve, in whole pixels. */
+  const round = Math.ceil(h / 2);
+  /** What was last set off, so that a drop sent on before it has landed goes from where it is, at the speed it has. */
+  const run = useRef<{ path: Ends[]; first: Animation | null }>({ path: [], first: null });
+  const wide = Math.ceil(labels.reduce((most, label) => Math.max(most, label.x), 0) + 400);
 
-/** How far in from its rim the glass is curved, and how far the light is thrown there at most, in pixels. */
-const CURVE = 13, THROW = 12;
-/** Each color of light is thrown a little less than the one before it, which is what leaves a fringe. */
-const RAYS = [["r", 1, "1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0"], ["g", .94, "0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0"], ["b", .88, "0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0"]] as const;
+  useLayoutEffect(() => {
+    const parts = Object.fromEntries([...row.current?.querySelectorAll<HTMLElement>("[data-part]") ?? []].map((part) => [part.dataset.part, part])) as Parts;
+    const { path, first } = run.current, last = path.at(-1), frame = first?.playState === "running" ? Number(first.currentTime) / 1000 * RATE : Infinity;
+    const start = path[Math.min(path.length - 1, Math.round(frame))], end = { l: x, r: x + w, vl: 0, vr: 0 };
+    const pose = poser(w, round, wide), rest = pose(end), names = Object.keys(parts) as (keyof Parts)[];
+    for (const name of names) parts[name].style.transform = rest[name];
+    // The same choice, only measured again: it is there already, or on its way.
+    if (!start || !last || Math.abs(last.l + last.r - end.l - end.r) < 1) { if (!first) run.current.path = [end]; return; }
+    for (const name of names) for (const old of parts[name].getAnimations()) old.cancel();
+    run.current = { path: [end], first: null };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const { ends, poses } = journey(start, end, pose), options = { duration: (poses.length - 1) / RATE * 1000 };
+    const plays = names.map((name) => parts[name].animate(poses.map((at) => ({ transform: at[name] })), options));
+    run.current = { path: ends, first: plays[0] };
+  }, [row, x, w, h, round, wide]);
 
-/**
- * Which way the glass throws the light, as a picture: red is sideways, green is up and down, and middle grey is not at all.
- * It is flat in the middle and curved at the rim, where it shows what is farther in, and more so round the two ends than
- * along the sides, which lie close to the letters. Drawn once, for a drop of the usual shape, and stretched to fit the others.
- */
-let map: string | undefined;
-function curve() {
-  if (map !== undefined) return map;
-  const w = 200, h = 80, canvas = document.createElement("canvas"), pen = canvas.getContext("2d");
-  canvas.width = w; canvas.height = h;
-  if (!pen) return map = "";
-  const picture = pen.createImageData(w, h), r = h / 2;
-  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
-    const dx = x + .5 - w / 2, dy = y + .5 - r, over = Math.sign(dx) * Math.max(0, Math.abs(dx) - (w / 2 - r)), out = Math.hypot(over, dy) || 1;
-    const bend = 127.5 * Math.min(1, Math.max(0, 1 - (r - out) / 2 / CURVE)) ** 2 * (.3 + .7 * Math.abs(over) / out);
-    picture.data.set([127.5 - bend * over / out, 127.5 - bend * dy / out, 128, 255], i);
-  }
-  pen.putImageData(picture, 0, 0);
-  return map = canvas.toDataURL();
-}
-
-/**
- * The glass itself, which lies exactly on the liquid: the body and its rim under the labels, and, for as long as it is on
- * the move, a lens over them, through which the labels it passes are seen bent, the more so the faster it goes. The lens
- * has to be a small drawing with labels of its own: Safari can bend what is drawn in SVG, and nothing else.
- */
-function Glass({ group, labels }: { group: RefObject<HTMLDivElement | null>; labels: Label[] }) {
-  const id = useId(), body = useRef<HTMLElement>(null), lens = useRef<HTMLElement>(null);
-  const [bend] = useState(curve);
-
-  useEffect(() => {
-    const liquid = group.current?.querySelector("[data-gooey-svg]"), over = lens.current, under = body.current;
-    if (!liquid || !over || !under) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)"), drawing = over.querySelector("svg"), row = over.querySelector("[data-row]"), fitted = over.querySelectorAll("[data-fit]"), rays = over.querySelectorAll("feDisplacementMap");
-    let rest = 0, last = "", x = 0, then = 0, force = 0;
-    const follow = () => {
-      const drop = liquid.querySelector("rect"), at = drop && /translate\(([-\d.e]+)px, ([-\d.e]+)px\)/.exec(drop.style.transform);
-      if (!drop || !at) return;
-      const w = drop.getAttribute("width") ?? "0", h = drop.getAttribute("height") ?? "0", now = `${drop.style.transform} ${w} ${h}`;
-      if (now === last) return;
-      for (const layer of [under, over]) { layer.style.transform = drop.style.transform; layer.style.width = `${w}px`; layer.style.height = `${h}px`; }
-      for (const part of [drawing, ...fitted]) { part?.setAttribute("width", w); part?.setAttribute("height", h); }
-      row?.setAttribute("transform", `translate(${-at[1]} ${-at[2]})`);
-      const time = performance.now(), passed = Math.min(50, Math.max(1, time - then)), speed = then ? Math.abs(+at[1] - x) / passed : 0;
-      then = time; x = +at[1];
-      if (last && !still.matches) {
-        const aim = Math.min(1, speed / .32);
-        force += (aim - force) * (1 - Math.exp(-passed / (aim > force ? 30 : 70)));
-        rays.forEach((ray, i) => ray.setAttribute("scale", (THROW * 2 * RAYS[i][1] * force).toFixed(2)));
-        over.dataset.moving = ""; window.clearTimeout(rest);
-        rest = window.setTimeout(() => { delete over.dataset.moving; then = force = 0; }, 90);
-      }
-      last = now;
-    };
-    const watch = new MutationObserver(follow);
-    watch.observe(liquid, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "width", "height"] });
-    follow();
-    return () => { watch.disconnect(); window.clearTimeout(rest); };
-  }, [group]);
-
+  const place = { top: y, height: h, "--round": `${round}px`, "--lap": `${LAP}px`, "--wide": `${w}px` } as CSSProperties;
   return <>
-    <i ref={body} className={g.glass} aria-hidden="true" />
-    <i ref={lens} className={`${g.glass} ${g.lens}`} aria-hidden="true">
-      <svg>
-        <defs>
-          <linearGradient id={`${id}-body`} x2="0" y2="1"><stop className={g.top} /><stop className={g.middle} offset=".5" /><stop className={g.foot} offset="1" /></linearGradient>
-          <filter id={`${id}-bend`} filterUnits="userSpaceOnUse" x="0" y="0" data-fit="" colorInterpolationFilters="sRGB">
-            <feImage href={bend} x="0" y="0" data-fit="" preserveAspectRatio="none" result="way" />
-            {RAYS.map(([ray, share, only]) => <FeRay key={ray} ray={ray} scale={THROW * 2 * share} only={only} />)}
-            <feBlend in="g" in2="b" mode="screen" result="gb" /><feBlend in="r" in2="gb" mode="screen" /><feGaussianBlur stdDeviation=".2" />
-          </filter>
-        </defs>
-        <g filter={`url(#${id}-bend)`}>
-          <rect data-fit="" fill={`url(#${id}-body)`} />
-          <g data-row="">{labels.map(({ text, x, y }) => <text key={text} x={x} y={y}>{text}</text>)}</g>
-        </g>
-      </svg>
+    <svg data-part="tail" className={g.tail} style={place} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7C34 10 40 34 72 38C84 39 91 41 94 44Q99 50 94 56C91 59 84 61 72 62C40 66 34 90 0 93Z" /></svg>
+    <i data-part="drop" className={g.drop} style={place} aria-hidden="true">
+      <i data-part="shade" className={g.shade} />
+      <i data-part="middle" className={g.middle}><i className={g.glass} /></i>
+      <i data-part="left" className={g.left}><i className={g.glass} /></i>
+      <i data-part="right" className={g.right}><i className={g.glass} /></i>
+      <i data-part="from" className={g.window} style={{ width: wide }}><i data-part="to" className={g.window} style={{ width: wide }}>
+        <i data-part="row" className={g.row}>{labels.map(({ text, x: at, y: down }) => <span key={text} style={{ left: at, top: down - y }}>{text}</span>)}</i>
+      </i></i>
     </i>
   </>;
 }
-const FeRay = ({ ray, scale, only }: { ray: string; scale: number; only: string }) => <>
-  <feDisplacementMap in="SourceGraphic" in2="way" scale={scale} xChannelSelector="R" yChannelSelector="G" />
-  <feColorMatrix values={only} result={ray} />
-</>;
+
+/**
+ * Where every piece goes for the drop to reach from `l` to `r`. `tall` is how much taller it stands than at rest, `lens` how
+ * much what is under it is magnified, and `tail` how far it trails behind, to the right if that is more than nothing.
+ */
+function poser(w: number, round: number, wide: number) {
+  const px = (value: number) => `${value.toFixed(2)}px`, middle = w - 2 * round + 2 * LAP;
+  return ({ l, r }: Ends, { tall = 1, lens = 1, tail = 0 } = {}): Pose => {
+    // The two ends never pass each other, however hard the drop is squeezed.
+    const right = Math.max(r, l + 2 * round), across = right - l, from = l + EDGE, to = right - EDGE - wide;
+    return {
+      drop: `scaleY(${tall.toFixed(4)})`,
+      tail: `translateX(${px(tail > 0 ? right - round : l + round)}) scaleX(${(tail ? (tail + Math.sign(tail) * round) / TAIL_LONG : .001).toFixed(4)})`,
+      shade: `translateX(${px(l)}) scaleX(${(across / w).toFixed(4)})`,
+      left: `translateX(${px(l)})`,
+      middle: `translateX(${px(l + round - LAP)}) scaleX(${((across - 2 * round + 2 * LAP) / middle).toFixed(4)})`,
+      right: `translateX(${px(right - round)})`,
+      // What shows through the glass is a second row of labels, cut off at one end by the first of these and at the other by the
+      // second, and moved back by as much as those two have moved it. It is magnified from the middle of the drop.
+      from: `translateX(${px(from)})`,
+      to: `translateX(${px(to - from)})`,
+      row: `translateX(${px((l + right) / 2 * (1 - lens) - to)}) scale(${lens.toFixed(4)})`,
+    };
+  };
+}
+
+/** The whole run from one place to another, worked out ahead, a frame at a time. */
+function journey(from: Ends, to: Ends, pose: ReturnType<typeof poser>) {
+  const step = 1 / RATE / STEPS, way = Math.sign(to.l + to.r - from.l - from.r) || 1, ends: Ends[] = [from], poses: Pose[] = [];
+  const [ahead, behind] = way > 0 ? ["r", "l"] as const : ["l", "r"] as const, far = to.l + to.r - from.l - from.r, first = from.r - from.l, last = to.r - to.l;
+  let l = from.l, r = from.r, vl = from.vl, vr = from.vr, end = behind === "l" ? l : r, speed = 0;
+  poses.push(pose(from));
+  for (let frame = 1; frame < RATE * 1.2; frame++) {
+    for (let i = 0; i < STEPS; i++) {
+      const pull = (at: number, going: number, aim: number, [tight, damp]: number[]) => tight * tight * (aim - at) - 2 * damp * tight * going;
+      vl += pull(l, vl, to.l, ahead === "l" ? FRONT : BACK) * step; vr += pull(r, vr, to.r, ahead === "r" ? FRONT : BACK) * step;
+      l += vl * step; r += vr * step;
+      speed += pull(end, speed, to[behind], TAIL) * step; end += speed * step;
+    }
+    const done = Math.max(0, Math.min(1, (l + r - from.l - from.r) / far)), lift = Math.sin(Math.PI * done), stretch = (r - l) / (first + (last - first) * done) - 1;
+    const back = Math.max(0, (behind === "l" ? l - end : end - r) - 3);
+    if (Math.max(Math.abs(l - to.l), Math.abs(r - to.r), back) < .12 && Math.max(Math.abs(vl), Math.abs(vr)) < 5) break;
+    ends.push({ l, r, vl, vr });
+    poses.push(pose({ l, r, vl, vr }, { tall: 1 + SWELL * lift - THIN * Math.max(-.3, Math.min(.6, stretch)), lens: 1 + LENS * lift, tail: behind === "r" ? back : -back }));
+  }
+  ends.push(to); poses.push(pose(to));
+  return { ends, poses };
+}
