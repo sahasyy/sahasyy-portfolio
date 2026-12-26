@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useSyncExternalStore, type MouseEvent as Press, type RefObject } from "react";
+import { useEffect, useSyncExternalStore, type InputHTMLAttributes, type MouseEvent as Press, type RefObject } from "react";
 import c from "./feel.module.css";
 import { buzz, feel, fetchSounds, sounds, wake } from "./answer";
 
@@ -33,7 +33,8 @@ export function useFeel(root: RefObject<HTMLElement | null>) {
 }
 
 const never = () => () => {};
-const isIPhone = () => "switch" in HTMLInputElement.prototype && !("vibrate" in navigator) && matchMedia("(pointer: coarse)").matches;
+const hasSwitch = () => "switch" in HTMLInputElement.prototype && !("vibrate" in navigator);
+const isIPhone = () => hasSwitch() && matchMedia("(pointer: coarse)").matches;
 /** The switch has been flipped, and felt: now the press goes to what the finger meant, at the place it landed. */
 const passOn = (event: Press<HTMLInputElement>) => {
   event.stopPropagation();
@@ -59,16 +60,30 @@ export function Tick() {
  * switch's other side. So this lies under the finger, over everything it is put in, as one large unseen switch; and `drum`
  * throws it from one side of the finger to the other. The tick comes with the finger's next movement, and a finger that is
  * holding on to a phone is never quite still. A touch that is only a tap is felt once, as anywhere.
+ *
+ * A Mac's trackpad ticks in the same way in Safari while it is held down. With `mac` it does there too, which is only for
+ * places where nothing under it has to be pointed at.
  */
-export function Skin({ ref }: { ref: RefObject<HTMLInputElement | null> }) {
-  const wanted = useSyncExternalStore(never, isIPhone, () => false);
-  return wanted ? <input ref={ref} type="checkbox" {...{ switch: "" }} className={c.skin} tabIndex={-1} aria-hidden="true"
-    onTouchStart={({ currentTarget: skin }) => { skin.checked = false; skin.dataset.side = "under"; }}
-    onTouchEnd={({ currentTarget: skin }) => { delete skin.dataset.side; }} onTouchCancel={({ currentTarget: skin }) => { delete skin.dataset.side; }} /> : null;
+export function Skin({ ref, mac = false, ...rest }: InputHTMLAttributes<HTMLInputElement> & { ref: RefObject<HTMLInputElement | null>; mac?: boolean }) {
+  const wanted = useSyncExternalStore(never, mac ? hasSwitch : isIPhone, () => false);
+  useEffect(() => {
+    const skin = ref.current;
+    if (!skin) return;
+    // It starts out on the side the finger is on, or it would tick at once.
+    const down = ({ clientX }: PointerEvent) => { const { left, width } = skin.getBoundingClientRect(); skin.checked = clientX > left + width / 2; skin.dataset.side = skin.checked ? "from-left" : "from-right"; };
+    const up = () => { delete skin.dataset.side; };
+    skin.addEventListener("pointerdown", down); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+    return () => { skin.removeEventListener("pointerdown", down); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
+  }, [ref, wanted]);
+  return wanted ? <input ref={ref} type="checkbox" {...{ switch: "" }} className={c.skin} tabIndex={-1} aria-hidden="true" {...rest} /> : null;
 }
 /** One beat in the hand, this many milliseconds long where a phone lets that be said. Nothing is felt before a first touch. */
 export function drum(skin: HTMLInputElement | null, long: number) {
-  if (skin) { if (skin.dataset.side) skin.dataset.side = skin.dataset.side === "left" ? "right" : "left"; return; }
+  if (skin) {
+    const { side } = skin.dataset;
+    if (side) { skin.dataset.side = side.endsWith("left") ? "right" : "left"; skin.getBoundingClientRect(); }   // asked where it is, it is there at once, and the movement that is being answered already counts
+    return;
+  }
   try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(long); } catch { /* no motor */ }
 }
 

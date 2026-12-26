@@ -96,7 +96,7 @@ export default function Portfolio() {
       <div className={`${s.container} ${s.navigation}`}>
         <a href="#identity" className={s.brand} data-tap="pick" aria-label="Sahas Sharma, back to the start"><Lit>Sahas<span className={s.last}> Sharma</span></Lit><Tick /></a>
         <nav aria-label="Main">
-          <Glide>{TABS.map((item) => <a key={item.id} href={item.href} aria-current={item.id === tab ? "page" : undefined}>{item.label}<Tick /></a>)}</Glide>
+          <Glide>{TABS.map((item) => <a key={item.id} href={item.href} aria-current={item.id === tab ? "page" : undefined}>{item.label}</a>)}</Glide>
         </nav>
       </div>
     </header>

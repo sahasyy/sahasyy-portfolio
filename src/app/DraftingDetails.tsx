@@ -996,7 +996,7 @@ export function PlacesMap() {
       <h2 className={s.mapCaption} aria-live="polite">{caption}</h2>
       <Glide role="group" aria-label="Map view">
         {VIEWS.filter((item) => item.id !== "visitors" || presence.available).map((item) =>
-          <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => choose(item.id)}>{item.label}<Tick /></button>)}
+          <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => choose(item.id)}>{item.label}</button>)}
       </Glide>
     </div>
     <div ref={plate} className={s.mapPlate} data-tap="quiet" onClick={spread}>
@@ -1053,8 +1053,8 @@ export function PlacesMap() {
           <div className={s.visitorsHead}>
             {!tallies[range] && <ThinkingOrb state="searching" size={20} theme="light" aria-label="Counting visits" />}
             <Glide role="group" aria-label="Time range">
-              <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}>All time<Tick /></button>
-              <button type="button" aria-pressed={range === "day"} onClick={() => setRange("day")}>24 h<Tick /></button>
+              <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}>All time</button>
+              <button type="button" aria-pressed={range === "day"} onClick={() => setRange("day")}>24 h</button>
             </Glide>
           </div>
           {tally && (tally.total > 0

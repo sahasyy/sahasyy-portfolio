@@ -50,8 +50,8 @@ const say = (cue: Cue) => {
   const source = ctx.createBufferSource(); source.buffer = kit[cue]; source.connect(out); source.start();
 };
 
-/** What a phone's motor does for each, in milliseconds. An iPhone has no such thing and is asked another way: see Tick. */
-const HAND: Record<Cue, number> = { tap: 10, select: 15, on: 12, off: 10 };
+/** What a phone's motor does for each, in milliseconds: under ten many never start. An iPhone has no such thing and is asked another way: see Tick. */
+const HAND: Record<Cue, number> = { tap: 14, select: 20, on: 18, off: 14 };
 export const buzz = (cue: Cue) => { try { navigator.vibrate?.(HAND[cue]); } catch { /* no motor */ } };
 /** Answers a press. */
 export function feel(cue: Cue) {
