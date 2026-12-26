@@ -1,0 +1,88 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { above, clock, createCanyon, EYE, SPEED, type Canyon, type Moment } from "./canyon-scene";
+import s from "./portfolio.module.css";
+import { GRID } from "./world-grid";
+
+/*
+ * The foot of every tab: flying down a river through a canyon, while a day and a night go by. The scene is in
+ * canyon-scene.ts; the walls and the sky are smooth, and the water, the clouds, the stars and the northern lights are in the
+ * map's own square dots, on the map's grid. The canyon's walls stand up past the top of their frame, beside the page and
+ * behind it. Scrolling it into view flies you down to the water. It moves only while it can be seen, and with motion turned
+ * down it is one still picture.
+ */
+const FLOWN = 16, HIGHER = 1.1;                      // how much further on, and how much lower, you are once it has been scrolled into view
+const LULL: Moment = { ...clock(35), violet: false, travelled: 8 * SPEED, time: 8, eye: EYE, shown: 1 };
+const AREA = 9e5;                                    // the smooth part is drawn with no more pixels than this
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+export default function River() {
+  const land = useRef<HTMLDivElement>(null), column = useRef<HTMLElement>(null), [bare, setBare] = useState(false);
+
+  useEffect(() => {
+    const box = land.current;
+    if (!box) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)"), odd = Math.random() < .5 ? 0 : 1;
+    let sheet: HTMLCanvasElement | null = null, canyon: Canyon | null = null, frame = 0, last = 0, time = 0, arrived = 0, shown = 0, seen = false, slow = 0, full = 1, less = 1;
+
+    /** How much of it has been scrolled into the window, from none to all there is room for. */
+    const come = () => { const { top, height } = box.getBoundingClientRect(); return Math.max(0, Math.min(1, (innerHeight - top) / Math.min(height, innerHeight))); };
+    const draw = () => {
+      const { hour, night } = clock(time);
+      const now = still.matches ? LULL : { hour, violet: (night & 1) === odd, travelled: time * SPEED + arrived * FLOWN, time, eye: EYE + (1 - arrived) * HIGHER, shown: smooth(shown) };
+      try { if (canyon?.draw(now, full * less) && sheet) sheet.dataset.ready = ""; }
+      catch (problem) { if (process.env.NODE_ENV === "development") console.error("Canyon:", problem); end(); setBare(true); }
+    };
+    const set = () => {
+      const { width, height } = box.getBoundingClientRect(), cell = (column.current?.getBoundingClientRect().width ?? 0) / GRID.cols;
+      if (!width || !height || !cell || !canyon || !sheet) return;
+      const over = above(width, height), sharp = Math.min(devicePixelRatio || 1, 3), whole = width * (height + over);
+      full = Math.min(1.5, sharp, Math.sqrt(AREA / whole));
+      sheet.style.top = `${-over}px`; sheet.style.height = `${height + over}px`;
+      // On a very large screen the dots are cut a little less finely than it could show.
+      canyon.size(width, height, over, cell, Math.min(sharp, Math.max(1, Math.sqrt(7e6 / whole))));
+      draw();
+    };
+    const tick = (now: number) => {
+      frame = requestAnimationFrame(tick);
+      if (now - last < 10) return;                   // no more than about sixty a second, on a screen that could show twice that
+      const step = Math.min(now - last, 100) / 1000; last = now;
+      // Where a device cannot keep up, the smooth part is made smaller; there is nothing fine in it to lose.
+      slow = slow * .96 + (step > .024 ? .04 : 0);
+      if (slow > .5 && less > .5) { less *= .8; slow = 0; }
+      time += step; arrived += (come() - arrived) * (1 - Math.exp(-3.8 * step));
+      if (canyon?.ready()) shown = Math.min(1, shown + step / 1.1);
+      draw();
+    };
+    const run = () => {
+      cancelAnimationFrame(frame);
+      if (!canyon) return;
+      if (still.matches) { const wait = () => { draw(); if (!sheet?.hasAttribute("data-ready") && canyon) frame = requestAnimationFrame(wait); }; wait(); }
+      else if (seen) { last = performance.now(); frame = requestAnimationFrame(tick); }
+    };
+
+    // A phone may take the drawing away from a page left in the background. It is started afresh.
+    const lost = () => { end(); if (document.hidden) document.addEventListener("visibilitychange", begin, { once: true }); else begin(); };
+    const end = () => { cancelAnimationFrame(frame); sheet?.removeEventListener("webglcontextlost", lost); sheet?.remove(); canyon?.dispose(); canyon = sheet = null; };
+    const begin = () => {
+      sheet = document.createElement("canvas"); canyon = createCanyon(sheet);
+      if (!canyon) { sheet = null; setBare(true); return; }
+      sheet.addEventListener("webglcontextlost", lost);
+      box.append(sheet); set(); run();
+    };
+
+    const sizes = new ResizeObserver(set);           // drawn again before the window is next painted, so that it never shows an edge
+    const near = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); });
+    begin(); sizes.observe(box); if (sheet) near.observe(sheet); near.observe(box);
+    still.addEventListener("change", run);
+    return () => { end(); sizes.disconnect(); near.disconnect(); document.removeEventListener("visibilitychange", begin); still.removeEventListener("change", run); };
+  }, []);
+
+  return <footer className={`${s.range} ${s.lower}`}>
+    <div ref={land} className={`${s.land} ${s.canyon}`} data-bare={bare || undefined} role="img" aria-label="Flying down a river through a canyon, from morning to sunset to the northern lights">
+      <i ref={column} className={s.container} />
+      <i className={s.whole} />
+    </div>
+  </footer>;
+}

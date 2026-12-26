@@ -1,6 +1,6 @@
 /*
  * As tall as the words beside it, whatever they come to: from the top of their first capital to the foot of their last
- * line. The words alone set the height of the row and this is laid over it, so the two cannot disagree at any width. Its paper is solid, so that no snow drifts through the face.
+ * line. The words alone set the height of the row and this is laid over it, so the two cannot disagree at any width.
  */
 .portrait { position: absolute; right: 0; top: var(--from); width: auto; height: calc(100% - var(--from) - var(--to)); aspect-ratio: 1; background: var(--paper); }
 @media (max-width: 720px) { .portrait { position: static; display: block; width: 100%; height: auto; } }

@@ -36,7 +36,9 @@
 .skipLink { position: fixed; z-index: 95; top: -100px; left: 20px; padding: 12px 18px; background: var(--ink); color: var(--paper); }
 .skipLink:focus { top: 12px; }
 
-.topbar { position: sticky; top: 0; z-index: 50; background: var(--paper); }
+.topbar { position: sticky; top: 0; z-index: 50; }
+/* White behind the header only as wide as the column, soft at its edges, so that it never cuts the canyon's walls at the sides. */
+.topbar::before { content: ""; position: absolute; inset: 0 calc((100% - var(--column)) / 2 - 24px) -20px; background: var(--paper); mask: linear-gradient(#000 calc(100% - 28px), transparent), linear-gradient(90deg, transparent, #000 24px calc(100% - 24px), transparent); mask-composite: intersect; pointer-events: none; }
 .navigation { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 80px; }
 .navigation nav { margin-right: -15px; }
 .brand { position: relative; font: 400 31px/1.2 var(--font-dot), monospace; white-space: nowrap; }
@@ -78,15 +80,21 @@
  * The mountains at the foot of the page, a good way below the rest, and at the bottom of the window when a tab is short.
  * .whole is the size the picture would have in full: the width of the window, or on a narrow one 214 of the map's cells, so
  * that a phone sees the middle of the range and not a thumbnail of it. Range.tsx fills what shows of it with dots. On a wide
- * window that would be taller than the screen, so there it is cut off at the foot, among the pines. It stands behind the
- * snow, which is at -1, so that the snow falls in front of it.
+ * window that would be taller than the screen, so there it is cut off at the foot, among the pines.
  */
-.range { position: relative; z-index: -2; margin-top: auto; padding-top: 176px; pointer-events: none; }
+.range { position: relative; z-index: -1; margin-top: auto; padding-top: 176px; pointer-events: none; }
 .land { position: relative; overflow: hidden; }
 .land i { display: block; }
 .whole { position: relative; left: 50%; width: max(100%, calc(var(--column) / 128 * 214)); aspect-ratio: 512 / 225; max-height: 78svh; translate: -50%; }
 .land canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease-out; }
 .land canvas[data-ready] { opacity: 1; }
+/* The canyon's walls go up past the top of it, behind the foot of the page. */
+/* Further below the page than the mountains; and in a low window not as tall, so that its walls keep clear of the header. */
+.lower { padding-top: 272px; }
+.canyon .whole { max-height: min(78svh, max(46svh, (100svh - 96px - .44 * min(880px, 100vw)) * 1.8)); }
+.canyon { overflow: clip visible; }
+/* Where the canyon cannot be drawn, its sunset stands in for it. */
+.land[data-bare] { background: linear-gradient(#fff, #7d6796 22%, #ff8a5c 52%, #2a1c55 60%, #0d0a24); }
 
 .links { display: flex; gap: 24px; }
 .links a { position: relative; color: var(--muted); transition: color .18s, scale .3s var(--ease-out); }

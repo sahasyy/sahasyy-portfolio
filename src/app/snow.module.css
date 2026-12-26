@@ -1,3 +1,0 @@
-/* Behind everything on the page, and never in the way of a click (Snow.tsx). */
-.snow { position: fixed; z-index: -1; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-@media print { .snow { display: none; } }

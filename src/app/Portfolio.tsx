@@ -8,8 +8,7 @@ import Glide from "./Glide";
 import Ledger, { EXPERIENCE, PROJECTS, type Entry } from "./Ledger";
 import Lit from "./Lit";
 import Portrait, { SHARE } from "./Portrait";
-import Range from "./Range";
-import Snow from "./Snow";
+import FootPick from "./FootPick";
 
 const email = "sahassharma19@gmail.com";
 const github = "https://github.com/sahasyy";
@@ -90,7 +89,6 @@ export default function Portfolio() {
   }, [tab, entry, address]);
 
   return <div ref={site} className={s.site}>
-    <Snow />
     <a className={s.skipLink} href="#main">Skip to content</a>
     <header className={s.topbar}>
       <div className={`${s.container} ${s.navigation}`}>
@@ -107,6 +105,6 @@ export default function Portfolio() {
         <Ledger name={list.id} entries={list.entries} />
       </section>)}
     </main>
-    <Range />
+    <FootPick />
   </div>;
 }
