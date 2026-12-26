@@ -208,7 +208,7 @@ void main() {
   } else {
     float late = smoothstep(.5, 1., u_shown);
     if (u_overcast > .01) c = clouds(p) * vec4(1., 1., 1., u_overcast);
-    c.a *= 1. - smoothstep(u_end.x, min(.58, u_end.y * .55), p.y);    // the clouds are gone before the sky is pale
+    c.a *= 1. - smoothstep(.1, min(.58, u_end.y * .55), p.y);    // the clouds are gone before the sky is pale
     c.rgb *= c.a;
     // These are light, and light is added: they may cover next to nothing, or against the pale of the upper sky they would be dark.
     if (u_aurora > .003) { float glow = min(1., lights(p) * 1.2); c = c * (1. - glow * .3) + glow * vec4(min(u_glow * (.8 + .5 * glow * glow), 1.), .3); }
@@ -242,7 +242,7 @@ vec3 shown(vec3 c) {
 
 // The sky, and how much of it there still is before it is the page.
 vec4 sky(vec2 p) {
-  float t = clamp(1. - p.y / (u_end.y * .54), 0., 1.), rise = pow(t * .95, 1.6);
+  float t = clamp(1. - p.y / (u_end.y * .84), 0., 1.), rise = pow(t * .95, 1.6);
   vec3 c = mix(u_top, u_low, rise) + u_low * u_warm * .34 * exp(-max(p.y, 0.) * 5.5 - p.x * p.x * 9.);      // and a glow where the river ends
   vec2 to = p - u_sun.xy;
   float away = length(to) / .052, bright = smoothstep(.5, 1., u_shown) * u_sun.z;
@@ -401,7 +401,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
         gl.viewport(0, 0, sheet?.w ?? canvas.width, sheet?.h ?? canvas.height);
         gl.uniform1i(at("u_noise"), 0); gl.uniform1i(at("u_walls"), 1); gl.uniform1i(at("u_dots"), 2);
         gl.uniform2f(at("u_size"), width, height); gl.uniform2f(at("u_grid"), cols, rows); gl.uniform2f(at("u_way"), Math.cos(way), Math.sin(way));
-        one("u_tall", tall); gl.uniform2f(at("u_end"), end * .095, end); one("u_cell", cell); one("u_sharp", 1 / ratio); one("u_pixel", height / tall / sheets[0].h);
+        one("u_tall", tall); gl.uniform2f(at("u_end"), end * .27, end); one("u_cell", cell); one("u_sharp", 1 / ratio); one("u_pixel", height / tall / sheets[0].h);
         one("u_edge", ratio * width / sheets[0].w); one("u_on", z); one("u_cam", bend(z)); one("u_eye", eye); one("u_time", time); one("u_shown", shown); gl.uniform1fv(at("u_bend"), bends);
         three("u_top", top); three("u_low", low); three("u_cloud", cloud); three("u_upR", upR); three("u_midR", midR); three("u_rimR", rimR); three("u_upL", upL); three("u_midL", midL); three("u_rimL", rimL);
         three("u_sun", [-.0864 * Math.cos(turn), sunY, there]); three("u_sunInk", [1, mix(.97, .93, warm / .85), mix(.9, .62, warm / .85)]);
