@@ -79,8 +79,8 @@ export default function River() {
     return () => { end(); sizes.disconnect(); near.disconnect(); document.removeEventListener("visibilitychange", begin); still.removeEventListener("change", run); };
   }, []);
 
-  return <footer className={`${s.range} ${s.lower}`}>
-    <div ref={land} className={`${s.land} ${s.canyon}`} data-bare={bare || undefined} role="img" aria-label="Flying down a river through a canyon, from morning to sunset to the northern lights">
+  return <footer className={s.foot}>
+    <div ref={land} className={s.land} data-bare={bare || undefined} role="img" aria-label="Flying down a river through a canyon, from morning to sunset to the northern lights">
       <i ref={column} className={s.container} />
       <i className={s.whole} />
     </div>

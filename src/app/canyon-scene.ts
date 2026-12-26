@@ -1,7 +1,8 @@
 import { DOT } from "./world-grid";
 
 /*
- * Flying down a canyon while a whole day goes by. The canyon is a formula: a river that winds, a flat bed, and a wall on
+ * Flying down a canyon while a whole day goes by, after the opening scene of river.ai: its path, its speeds and its day were
+ * measured there, and the code is our own. The canyon is a formula: a river that winds, a flat bed, and a wall on
  * each side that rises to a rounded brow. For every point of the picture the first thing in its way is found by looking
  * further and further down the canyon. The walls and the sky are smooth. The water, the clouds, the stars and the northern
  * lights are set in the map's own square dots, one colour to a dot, on the map's grid.
@@ -45,6 +46,8 @@ vec2 place(vec2 at) { return vec2((at.x - .5) * u_size.x, at.y * u_size.y) / u_t
 vec3 along(vec2 p) { vec2 q = p * ${LENS.toFixed(5)}; float on = u_way.x - u_way.y * q.x; return vec3(u_way.x * q.x + u_way.y, q.y, sqrt(1. + dot(q, q))) / on; }
 // At first there is only sky, and the canyon comes up out of it from the front to the back.
 float come(float far) { float front = mix(-16., 130., u_shown); return smoothstep(front + 16., front - 16., far); }
+// How far the sky has gone over into the page, this high up. It starts and ends so gently that neither place can be seen.
+float blend(float high) { float q = clamp((high - u_end.x) / (u_end.y - u_end.x), 0., 1.); return q * q * (3. - 2. * q); }
 float haze(float far) { return smoothstep(30., 108., far); }
 // The river lies on a bed of dark violet that is deepest under its middle.
 vec3 bed(vec3 c, float d) { return mix(c, vec3(.145, .107, .356) * mix(.7, 1., u_sun.z), smoothstep(3.4, .5, abs(d)) * .6); }
@@ -205,10 +208,11 @@ void main() {
   } else {
     float late = smoothstep(.5, 1., u_shown);
     if (u_overcast > .01) c = clouds(p) * vec4(1., 1., 1., u_overcast);
+    c.a *= 1. - smoothstep(u_end.x, mix(u_end.x, u_end.y, .5), p.y);    // the clouds are gone before the sky is pale
     c.rgb *= c.a;
     // These are light, and light is added: they may cover next to nothing, or against the pale of the upper sky they would be dark.
     if (u_aurora > .003) { float glow = min(1., lights(p) * 1.2); c = c * (1. - glow * .3) + glow * vec4(min(u_glow * (.8 + .5 * glow * glow), 1.), .3); }
-    gl_FragColor = c * late * (1. - smoothstep(0., .8, (p.y - u_end.x) / (u_end.y - u_end.x)));
+    gl_FragColor = c * late * (1. - smoothstep(.1, .85, blend(p.y)));
     return;
   }
   gl_FragColor = vec4(c.rgb * c.a, c.a);
@@ -224,6 +228,18 @@ float dice(vec2 p) { return texture2D(u_noise, (mod(p, 256.) + .5) / 256.).g; }
 // How much of a pixel a dot covers, from the middle of the dot.
 float square(vec2 off) { vec2 in_ = clamp((${(DOT / 2).toFixed(3)} * u_cell - abs(off)) / u_sharp + .5, 0., 1.); return in_.x * in_.y; }
 
+// Colours as they are seen (Oklab: how light, then the hue in two parts), and back.
+vec3 seen(vec3 c) {
+  c = pow(max(c, 0.), vec3(2.2));
+  vec3 l = pow(vec3(dot(c, vec3(.4122, .5363, .0515)), dot(c, vec3(.2119, .6807, .1074)), dot(c, vec3(.0883, .2817, .63))), vec3(1. / 3.));
+  return vec3(dot(l, vec3(.2105, .7936, -.0041)), dot(l, vec3(1.978, -2.4286, .4506)), dot(l, vec3(.0259, .7828, -.8087)));
+}
+vec3 shown(vec3 c) {
+  vec3 l = vec3(c.x + .3963 * c.y + .2158 * c.z, c.x - .1056 * c.y - .0639 * c.z, c.x - .0895 * c.y - 1.2915 * c.z);
+  l *= l * l;
+  return pow(clamp(vec3(dot(l, vec3(4.0767, -3.3077, .231)), dot(l, vec3(-1.2684, 2.6098, -.3413)), dot(l, vec3(-.0042, -.7034, 1.7076))), 0., 1.), vec3(1. / 2.2));
+}
+
 // The sky, and how much of it there still is before it is the page.
 vec4 sky(vec2 p) {
   float t = clamp(1. - p.y / ${HORIZON}, 0., 1.), rise = pow(t * .95, 1.6);
@@ -236,10 +252,11 @@ vec4 sky(vec2 p) {
   float ray = pow(soft(round * 4. + vec2(u_time * .22, 3.)) * (.5 + .6 * soft(round * 10. - vec2(u_time * .36, 9.))), 1.6);
   c += u_sunInk * bright * (exp(-away * 1.7) * .3 + exp(-away * mix(2.4, .8, ray)) * ray * .5);
   c = mix(c, u_sunInk, bright * smoothstep(.6, .3, away));
-  // Out of its dark the sky goes by its own light, made pale, and not by grey.
-  vec3 pale = mix(u_low / max(u_low.r, max(u_low.g, u_low.b)), vec3(1.), .42);
-  c = mix(c, pale, smoothstep(0., .62, (p.y - u_end.x) / (u_end.y - u_end.x)));
-  return vec4(c, 1.) * (1. - smoothstep(.34, 1., clamp((p.y - u_end.x) / (u_end.y - u_end.x), 0., 1.)));
+  // Upwards it grows lighter all the way into the white of the page: evenly to the eye, and through its own colour, not grey.
+  float up = blend(p.y);
+  vec3 here = seen(c), hue = seen(mix(u_low, u_cloud, .4));
+  c = shown(vec3(mix(here.x, 1., up), here.yz * (1. - up) + hue.yz / max(length(hue.yz), .02) * up * (1. - up) * (.24 + .24 * up)));
+  return vec4(c, 1.) * (1. - smoothstep(.5, 1., up));
 }
 
 // Stars: a few of the map's dots, here and there. They keep still, and faint. One in ten slowly comes and goes a little.
@@ -306,8 +323,10 @@ export const clock = (seconds: number) => {
   return { hour: (part + .6 / (4 * Math.PI) * Math.sin(4 * Math.PI * part)) * 24, night: Math.floor(days - .75) };
 };
 
-/** How far above the frame's top the walls reach at the edges of a picture this wide and tall, whichever way the river bends. */
-export const above = (width: number, height: number) => Math.ceil(height * Math.max(.1, .73 * (LENS * width / height / 2 + .16) - HORIZON + .06));
+/** How far above the frame's top the sky goes on before it is the page, in heights of the frame. No further, or it would show behind the header. */
+const beyond = (height: number) => Math.min(.48, 236 / height);
+/** How far above the frame's top there is something to draw: the sky, or the walls at the edges of a wide picture, whichever way the river bends. */
+export const above = (width: number, height: number) => Math.ceil(height * Math.max(beyond(height) + .01, .73 * (LENS * width / height / 2 + .16) - HORIZON + .06));
 
 export type Moment = { hour: number; violet: boolean; travelled: number; time: number; eye: number; shown: number };
 export type Canyon = NonNullable<ReturnType<typeof createCanyon>>;
@@ -373,7 +392,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
       // The sun goes round in a small flat ring about the end of the river.
       const turn = (hour - 6) / 12 * Math.PI, up = Math.sin(turn), sunY = .162 * up, there = smooth(-.068, -.05, sunY);
       const light = 1 - smooth(.75, 1.15, .5 - (up - .025) * 1.558), warm = light * mix(.35, .85, 1 - smooth(0, .1, sunY));
-      const end = Math.min(.95, HORIZON + 170 / tall), z = travelled % LAP, way = heading(z), cols = Math.ceil(width / 2 / cell) * 2, rows = Math.ceil(height / cell);
+      const end = HORIZON + beyond(tall), z = travelled % LAP, way = heading(z), cols = Math.ceil(width / 2 / cell) * 2, rows = Math.ceil(height / cell);
       for (let k = 0; k < SLICES; k++) bends[k] = bend(z + steps[k]);
       room(sheets[0], Math.max(2, Math.round(width * detail)), Math.max(2, Math.round(height * detail)));
       room(sheets[1], cols, rows);
@@ -384,7 +403,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
         gl.viewport(0, 0, sheet?.w ?? canvas.width, sheet?.h ?? canvas.height);
         gl.uniform1i(at("u_noise"), 0); gl.uniform1i(at("u_walls"), 1); gl.uniform1i(at("u_dots"), 2);
         gl.uniform2f(at("u_size"), width, height); gl.uniform2f(at("u_grid"), cols, rows); gl.uniform2f(at("u_way"), Math.cos(way), Math.sin(way));
-        one("u_tall", tall); gl.uniform2f(at("u_end"), end - .5, end); one("u_cell", cell); one("u_sharp", 1 / ratio); one("u_pixel", height / tall / sheets[0].h);
+        one("u_tall", tall); gl.uniform2f(at("u_end"), .1, end); one("u_cell", cell); one("u_sharp", 1 / ratio); one("u_pixel", height / tall / sheets[0].h);
         one("u_edge", ratio * width / sheets[0].w); one("u_on", z); one("u_cam", bend(z)); one("u_eye", eye); one("u_time", time); one("u_shown", shown); gl.uniform1fv(at("u_bend"), bends);
         three("u_top", top); three("u_low", low); three("u_cloud", cloud); three("u_upR", upR); three("u_midR", midR); three("u_rimR", rimR); three("u_upL", upL); three("u_midL", midL); three("u_rimL", rimL);
         three("u_sun", [-.0864 * Math.cos(turn), sunY, there]); three("u_sunInk", [1, mix(.97, .93, warm / .85), mix(.9, .62, warm / .85)]);

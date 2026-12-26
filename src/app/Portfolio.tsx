@@ -8,7 +8,7 @@ import Glide from "./Glide";
 import Ledger, { EXPERIENCE, PROJECTS, type Entry } from "./Ledger";
 import Lit from "./Lit";
 import Portrait, { SHARE } from "./Portrait";
-import FootPick from "./FootPick";
+import River from "./River";
 
 const email = "sahassharma19@gmail.com";
 const github = "https://github.com/sahasyy";
@@ -105,6 +105,6 @@ export default function Portfolio() {
         <Ledger name={list.id} entries={list.entries} />
       </section>)}
     </main>
-    <FootPick />
+    <River />
   </div>;
 }
