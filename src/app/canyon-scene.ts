@@ -9,8 +9,9 @@ import { DOT } from "./world-grid";
  * The page it stands on is white. So the picture is let go on above its frame until the walls have come to their tops, and
  * they stand whole against the page; only the sky between them thins out into it.
  *
- * It is drawn in three goes: the smooth part, which may be made smaller than the window as nothing in it is sharp; the dots,
- * one pixel each; and the two put together at the screen's full sharpness, with the squares cut then.
+ * It is drawn in three goes: the walls, which may be made smaller than the window as nothing on them is sharp; the dots, one
+ * pixel each; and then the whole, at the screen's full sharpness. There the sky is finished first, dots and all, and the
+ * walls are laid over it with a clean edge, so that nothing in the sky can ever show in front of them.
  */
 const SLICES = 82, NEAR = .5, GROWTH = 1.068;        // how the canyon is looked down: this many steps, each longer than the last
 const LENS = 2 * Math.tan(.6), HORIZON = .57;        // how wide the eye sees, and how far down the picture the horizon is
@@ -25,7 +26,7 @@ precision highp float;
 varying vec2 v;
 uniform vec2 u_size;                     // the whole drawing, in css pixels
 uniform float u_tall;                    // the height of the picture's own frame, without what is drawn above it
-uniform float u_cam, u_eye, u_time, u_shown;
+uniform float u_on, u_cam, u_eye, u_time, u_shown;      // u_on: how far down the canyon the eye is; u_cam: how far to the side
 uniform vec2 u_end;                      // the sky thins out into the page from the first of these heights to the second
 uniform vec2 u_way;                      // the cosine and the sine of where the eye is turned
 uniform float u_bend[${SLICES}];         // where the middle of the river is at each step
@@ -36,6 +37,7 @@ uniform float u_warm;                    // how much of a sunrise or a sunset it
 const float BED = 2.6, BROW = 6.6, TALL = 8.;
 
 float soft(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3. - 2. * f); return texture2D(u_noise, (i + f + .5) / 256.).r; }
+float middle(float z) { return 2. * sin((u_on + z) * ${TURN} + .4); }     // of the river, this far on
 float wall(float d) { return TALL * smoothstep(BED, BROW, d); }
 // A point of the drawing, in heights of the frame, from where the river runs out of sight; up is up.
 vec2 place(vec2 at) { return vec2((at.x - .5) * u_size.x, at.y * u_size.y) / u_tall - vec2(0., ${(1 - HORIZON).toFixed(3)}); }
@@ -43,38 +45,15 @@ vec2 place(vec2 at) { return vec2((at.x - .5) * u_size.x, at.y * u_size.y) / u_t
 vec3 along(vec2 p) { vec2 q = p * ${LENS.toFixed(5)}; float on = u_way.x - u_way.y * q.x; return vec3(u_way.x * q.x + u_way.y, q.y, sqrt(1. + dot(q, q))) / on; }
 // At first there is only sky, and the canyon comes up out of it from the front to the back.
 float come(float far) { float front = mix(-16., 130., u_shown); return smoothstep(front + 16., front - 16., far); }
+float haze(float far) { return smoothstep(30., 108., far); }
+// The river lies on a bed of dark violet that is deepest under its middle.
+vec3 bed(vec3 c, float d) { return mix(c, vec3(.145, .107, .356) * mix(.7, 1., u_sun.z), smoothstep(3.4, .5, abs(d)) * .6); }
 `;
 
-/** Smooth part, alpha: 1 where there is wall, and where there is none this much of what the sky has. The rest of the way tells how much of a pixel is open. */
-const OPEN = ".75";
-const FADE = `
-float left(float high) { return 1. - smoothstep(.34, 1., clamp((high - u_end.x) / (u_end.y - u_end.x), 0., 1.)); }
-`;
-
-const SMOOTH = `${SHARED}${FADE}
+const WALLS = `${SHARED}
 uniform vec3 u_upL, u_midL, u_rimL, u_upR, u_midR, u_rimR;
 uniform float u_pixel;                   // one pixel of this pass, in heights of the frame
 
-// The sky, and how much of it there still is before it is the page.
-vec4 sky(vec2 p) {
-  float t = clamp(1. - p.y / ${HORIZON}, 0., 1.), rise = pow(t * .95, 1.6);
-  vec3 c = mix(u_top, u_low, rise);
-  vec2 to = p - u_sun.xy;
-  float away = length(to) / .052, bright = smoothstep(.5, 1., u_shown) * u_sun.z;
-  // Rays that turn slowly round the sun, some long and some short, never the same for long.
-  vec2 round = to / max(length(to), 1e-4), slow = vec2(cos(u_time * .02), sin(u_time * .02));
-  round = vec2(round.x * slow.x - round.y * slow.y, round.x * slow.y + round.y * slow.x);
-  float ray = pow(soft(round * 4. + vec2(u_time * .22, 3.)) * (.5 + .6 * soft(round * 10. - vec2(u_time * .36, 9.))), 1.6);
-  c += u_sunInk * bright * (exp(-away * 1.7) * .3 + exp(-away * mix(2.4, .8, ray)) * ray * .5);
-  c = mix(c, u_sunInk, bright * smoothstep(.6, .3, away));
-  // Out of its dark the sky goes by its own light, made pale, and not by grey.
-  vec3 pale = mix(u_low / max(u_low.r, max(u_low.g, u_low.b)), vec3(1.), .42);
-  c = mix(c, pale, smoothstep(0., .62, (p.y - u_end.x) / (u_end.y - u_end.x)));
-  return vec4(c, ${OPEN}) * left(p.y);
-}
-
-// The river lies on a bed of dark violet that is deepest under its middle.
-vec3 bed(vec3 c, float d) { return mix(c, vec3(.145, .107, .356) * mix(.7, 1., u_sun.z), smoothstep(3.4, .5, abs(d)) * .6); }
 // A point on a wall: d from the middle of the river, h above it, far away.
 vec3 rock(float d, float h, float far, float lean) {
   float right = step(0., d), e = clamp(h / TALL, 0., 1.);
@@ -85,26 +64,26 @@ vec3 rock(float d, float h, float far, float lean) {
   c = mix(c, up * 1.12 + rim * .1, smoothstep(.62, .95, e) * .8);
   c = mix(c, rim, pow(smoothstep(.84, 1., e), 2.4) * .9);
   c = mix(vec3(.012, .008, .024), c, smoothstep(BED, 4.2, abs(d)));
-  return mix(bed(c, d), mix(u_top, u_low, .8), smoothstep(30., 108., far) * .96);
+  return mix(bed(c, d), mix(u_top, u_low, .8), haze(far) * .96);
 }
 
 void main() {
   vec2 p = place(v);
   vec3 to = along(p);
   float X = to.x, Y = to.y, foot = u_pixel * ${(LENS * 1.15).toFixed(4)};
-  float z = ${NEAR}, z0 = 0., z1 = 0., g0 = 9., g1 = 9., b0 = 0., b1 = u_cam, clear = 1., side = 9.;
+  float z = ${NEAR}, z0 = 0., z1 = 0., g0 = 9., g1 = 9., b0 = 0., b1 = u_cam, clear = 1.;
   vec4 c = vec4(0.);
   for (int i = 0; i < ${SLICES}; i++) {
     float b = u_bend[i], y = u_eye + Y * z;
     if (y < 0.) { float down = u_eye / -Y; b = mix(b1, b, (down - z1) / (z - z1)); z = down; y = 0.; }      // no further than the water
     float d = u_cam + X * z - b, g = y - wall(abs(d));
-    if (y == 0. && abs(d) < BED) { side = d; break; }
+    if (y == 0. && abs(d) < BED) break;
     if (g < 0.) {
       // Into a wall between this step and the last: closed in on from both ends.
       float a = z1, w = z, ga = g1, gw = g, m = z, bm = b;
       for (int k = 0; k < 4; k++) { m = mix(a, w, clamp(ga / (ga - gw), .04, .96)); bm = mix(b1, b, (m - z1) / (z - z1)); float gm = u_eye + Y * m - wall(abs(u_cam + X * m - bm)); if (gm < 0.) { w = m; gw = gm; } else { a = m; ga = gm; } }
       float here = come(m * to.z);
-      c += clear * here * vec4(rock(u_cam + X * m - bm, u_eye + Y * m, m * to.z, (b - b1) / (z - z1)), p.y < 0. && abs(u_cam + X * m - bm) < 3.4 ? ${OPEN} : 1.);
+      c += clear * here * vec4(rock(u_cam + X * m - bm, u_eye + Y * m, m * to.z, (b - b1) / (z - z1)), 1.);
       clear *= 1. - here; break;
     }
     if (g1 < g0 && g1 <= g && i > 1) {
@@ -135,15 +114,6 @@ void main() {
     if (Y > 0. && y > TALL + .5) break;
     z0 = z1; g0 = g1; b0 = b1; z1 = z; g1 = g; b1 = b; z *= ${GROWTH};
   }
-  if (clear > 0.) {
-    vec4 rest = sky(p);
-    if (p.y <= 0.) {
-      // The river's bed, dark under its dots, going over into the sky far off.
-      float far = u_eye / max(-Y, 1e-4) * to.z;
-      rest = vec4(mix(rest.rgb, mix(bed(vec3(.012, .008, .024), side), mix(u_top, u_low, .8), smoothstep(30., 108., far) * .96), come(far)), ${OPEN});
-    }
-    c += clear * rest;
-  }
   gl_FragColor = c;
 }`;
 
@@ -151,6 +121,7 @@ const DOTS = `${SHARED}
 uniform vec2 u_grid;                     // how many dots across and down
 uniform float u_cell, u_aurora, u_overcast, u_lit;
 uniform vec3 u_glow;
+uniform sampler2D u_walls;
 
 float dice(vec2 p) { return texture2D(u_noise, (mod(p, 256.) + .5) / 256.).g; }
 float waves(vec2 p) { return soft(p) * .5 + soft(p * 2.03 + vec2(11., 7.)) * .25; }
@@ -158,7 +129,8 @@ float waves(vec2 p) { return soft(p) * .5 + soft(p * 2.03 + vec2(11., 7.)) * .25
 float deep(vec3 p) { float k = floor(p.z), f = p.z - k; f = f * f * (3. - 2. * f); vec2 at = p.xy + k * vec2(37., 17.); return mix(soft(at), soft(at + vec2(37., 17.)), f); }
 float puffs(vec3 p) { return deep(p) * .5 + deep(p.yzx * 2.03 + 5.) * .25 + deep(p.zxy * 4.1 + 9.) * .125 + deep(p * 8.3) * .0625; }
 
-// Clouds: a layer of them overhead that comes towards you out of the distance, looked up through from below.
+// Clouds: a layer of them overhead that comes towards you out of the distance, looked up through from below. Most of them stay
+// low, about the river's end; higher up the sky is open, and only now and then a small one passes.
 vec4 clouds(vec2 p) {
   vec3 to = normalize(vec3(p.x, p.y * 1.7, 1.)), lamp = normalize(vec3(u_sun.x * 1.4, .35 + .7 * max(u_sun.y, 0.) / .162, .55)), blown = vec3(.031, 0., .155) * u_time;
   if (to.y < .012) return vec4(0.);
@@ -169,7 +141,7 @@ vec4 clouds(vec2 p) {
   for (int i = 0; i < 20; i++) {
     vec3 at = to * t;
     float near = 1. - smoothstep(4., 14., t), body = smoothstep(.65, .9, at.y) * smoothstep(1.95, 1.45, at.y);
-    float much = smoothstep(.525, .525 + mix(1.1, .22, near), puffs(at * .6 + blown)) * body;
+    float bar = mix(.455, .61, near), much = smoothstep(bar, bar + mix(.32, .16, near), puffs(at * .6 + blown)) * body;
     if (much > .008) {
       // How brightly it is lit is how little cloud there is above it, towards the sun.
       float shade = smoothstep(.62, .3, deep((at + lamp * (1.95 - at.y) / lamp.y) * .6 + blown)), take = clear * min(1., much * 1.2);
@@ -180,43 +152,48 @@ vec4 clouds(vec2 p) {
   }
   float all = 1. - clear;
   lit /= max(all, 1e-3);
-  return vec4(mix(mix(u_low, u_cloud, .5), min(u_cloud * 1.08, 1.), lit), smoothstep(.06, .55, all) * far);
+  return vec4(mix(mix(u_low * 1.1, u_cloud, .6), min(u_cloud * vec3(1.2, 1.12, 1.02), 1.), smoothstep(.05, .6, lit)), smoothstep(.06, .55, all) * far);
 }
 
 // The northern lights: two curtains that start where the river ends and wind upwards, further and further to each side.
-float curtain(float up, float t) { return .31 * up * (.72 * sin(up * 6. + t) + .42 * sin(up * 11.4 + t * 1.9 + 2.3) + .22 * sin(up * 3.4 + t * .57 + 1.1)) - .1; }
+vec2 curtain(float up, float t) {        // how far to the side it is this far up, and how steeply it goes there
+  float a = up * 6. + t, b = up * 11.4 + t * 1.9 + 2.3, c = up * 3.4 + t * .57 + 1.1, sway = .68 * sin(a) + .34 * sin(b) + .22 * sin(c);
+  return .3 * vec2(up * sway, sway + up * (4.08 * cos(a) + 3.88 * cos(b) + .75 * cos(c))) - vec2(.1, 0.);
+}
 float lights(vec2 p) {
+  const float COUNT = 44., STEP = .46 / COUNT;
   float t = u_time * .221, glow = 0.;
-  for (int k = 0; k < 30; k++) {
+  for (float k = .5; k < COUNT; k++) {
     // Each strand hangs over the place it rises from, so what is seen here has come up from somewhere below.
-    float lift = (float(k) + .5) / 30. * .46, up = (p.y - lift + .05) / .66;
+    float lift = k * STEP, up = (p.y - lift + .05) / .66;
     if (up < 0.) break;
-    float one = curtain(up, t), two = one + .1 + .13 * up + .2 * up * (.5 + .5 * sin(up * 2.1 + t * .62)), wide = .009 + .026 * up, high = mix(.13, .33, smoothstep(.03, .56, up)), reach = lift / high;
-    float strand = .4 + soft(vec2(p.x * 52. + 7., t * 1.4)), here = exp(-pow((p.x - one) / wide, 2.)), there = exp(-pow((p.x - two) / wide, 2.)) * .9;
-    glow += (here + there) * strand * exp(-reach * .5) * smoothstep(1.34, .9, reach) * (.5 + 1.9 * exp(-pow((reach - .18) / .24, 2.)) + .7 * smoothstep(.2, .36, reach) * smoothstep(1.1, .78, reach)) * mix(.3, 1., smoothstep(0., .2, up));
+    vec2 one = curtain(up, t);
+    float turn = up * 2.1 + t * .62, gap = .1 + .15 * up + .2 * up * (.5 + .5 * sin(turn)), steep = .25 + .1 * sin(turn) + .21 * up * cos(turn);
+    // Where a curtain goes sharply sideways the next strand is far off to the side. Each is made wide enough there to meet it.
+    float wide = .008 + .029 * up, reach1 = one.y * STEP / .66, reach2 = (one.y + steep) * STEP / .66, w1 = sqrt(wide * wide + reach1 * reach1), w2 = sqrt(wide * wide + reach2 * reach2);
+    float d1 = (p.x - one.x) / w1, d2 = (p.x - one.x - gap) / w2, reach = lift / mix(.13, .33, smoothstep(.03, .56, up)), crest = (reach - .18) / .24;
+    glow += (exp(-d1 * d1) * wide / w1 + exp(-d2 * d2) * wide / w2) * exp(-reach * .42) * smoothstep(1.34, .94, reach) * (.44 + 2.1 * exp(-crest * crest) + .95 * smoothstep(.22, .36, reach) * smoothstep(1.12, .78, reach)) * mix(.3, 1., smoothstep(0., .2, up));
   }
+  glow *= .62 + .76 * soft(vec2(p.x * 26. + 7., t * .8));
   // Faint over most of it, and bright only where a curtain folds and many strands stand one behind another.
-  return pow((1. - exp(-glow * .2)) * u_aurora, .62) * mix(.45, 1., smoothstep(0., .2, p.y));
+  return pow((1. - exp(-glow * .1)) * u_aurora, .62) * mix(.45, 1., smoothstep(0., .2, p.y));
 }
 
 void main() {
   vec2 id = floor(gl_FragCoord.xy), cell = vec2(gl_FragCoord.x - u_grid.x * .5, u_grid.y - gl_FragCoord.y) * u_cell;
   vec2 p = place(vec2(cell.x / u_size.x + .5, 1. - cell.y / u_size.y));
-  vec3 to = along(p);
-  float X = to.x, Y = to.y, z = ${NEAR}, b = u_cam, b1 = u_cam, z1 = 0., behind = u_cell / u_tall * ${(LENS * 1.6).toFixed(3)};
-  vec4 c = vec4(0.);
-  gl_FragColor = c;
+  gl_FragColor = vec4(0.);
   if (p.y > u_end.y) return;
-  for (int i = 0; i < ${SLICES}; i++) {
-    b = u_bend[i];
-    float y = u_eye + Y * z;
-    if (y < 0. || (Y > 0. && y > TALL + .5)) break;
-    if (y + behind * z < wall(abs(u_cam + X * z - b)) && come(z * to.z) > .5) return;
-    b1 = b; z1 = z; z *= ${GROWTH};
-  }
+  // A dot that is wholly behind the canyon, and so far behind it that its glow is too, need not be worked out.
+  vec2 at = vec2(p.x * u_tall / u_size.x + .5, 1. - cell.y / u_size.y), reach = u_cell * 1.6 / u_size;
+  float hidden = texture2D(u_walls, at).a;
+  for (float i = -1.; i < 2.; i++) for (float k = -1.; k < 2.; k++) hidden = min(hidden, texture2D(u_walls, at + vec2(i, k) * reach).a);
+  if (hidden > .999) return;
+  vec4 c = vec4(0.);
   if (p.y < 0.) {
     // The river: it runs towards you a little faster than you fly, in two sizes of ripple, brightest down its middle.
-    float away = min(u_eye / -Y, 130.), side = u_cam + X * away - (away < z ? mix(b1, b, (away - z1) / (z - z1)) : b), across = side / 2.7, t = u_time * .51;
+    vec3 to = along(p);
+    float away = min(u_eye / -to.y, 130.), side = u_cam + to.x * away - middle(away), across = side / 2.7, t = u_time * .51;
     // Far off, one dot covers more than a whole ripple. There they are let go of, or they would flicker.
     float blur = away * away / u_eye * u_cell / u_tall, long_ = smoothstep(1.6, .5, blur), short_ = smoothstep(.7, .2, blur);
     float flow = mix(.375, waves(vec2(across * 1.7, away * .42 + t * 2.6)), long_) * .55 + mix(.375, waves(vec2(across * 3.6 + 40., away * .95 + t * 4.2)), short_) * .45, middle = exp(-across * across * .7);
@@ -224,56 +201,80 @@ void main() {
     float much = (.3 + .7 * min(1., max(run, foam * 1.69))) * mix(.45, 1., middle) * smoothstep(3.4, .5, abs(side)) + (dice(id) - .5) * .12;
     vec3 ink = mix(vec3(.58, .7, .97), vec3(1., .98, .95), smoothstep(.5, 1., much)), sun = vec3(1., .74, .45);
     ink = mix(ink, sun, u_warm * .5) + sun * middle * u_warm * .5 * smoothstep(.36, .62, flow);
-    c = vec4(min(ink, 1.), clamp(much * much * 1.15, 0., 1.) * u_lit * come(away * to.z) * (1. - smoothstep(30., 108., away) * .8));
+    c = vec4(min(ink, 1.), clamp(much * much * 1.15, 0., 1.) * u_lit * come(away * to.z) * (1. - haze(away) * .8));
   } else {
     float late = smoothstep(.5, 1., u_shown);
     if (u_overcast > .01) c = clouds(p) * vec4(1., 1., 1., u_overcast);
-    if (u_aurora > .003) { float glow = lights(p); c = mix(c, vec4(min(u_glow * (.8 + .75 * glow * glow), 1.), 1.), min(1., glow * 1.2)); }
-    c.a *= late * (1. - smoothstep(0., .8, (p.y - u_end.x) / (u_end.y - u_end.x)));
+    c.rgb *= c.a;
+    // These are light, and light is added: they may cover next to nothing, or against the pale of the upper sky they would be dark.
+    if (u_aurora > .003) { float glow = min(1., lights(p) * 1.2); c = c * (1. - glow * .3) + glow * vec4(min(u_glow * (.8 + .5 * glow * glow), 1.), .3); }
+    gl_FragColor = c * late * (1. - smoothstep(0., .8, (p.y - u_end.x) / (u_end.y - u_end.x)));
+    return;
   }
   gl_FragColor = vec4(c.rgb * c.a, c.a);
 }`;
 
-const WHOLE = `
-precision highp float;
-varying vec2 v;
-uniform sampler2D u_smooth, u_dots, u_noise;
-uniform vec2 u_size, u_grid, u_end;
-uniform float u_cell, u_tall, u_sharp;   // u_sharp: one pixel of the screen, in css pixels
-uniform float u_star, u_overcast, u_time, u_shown;
-${FADE}
+const WHOLE = `${SHARED}
+uniform sampler2D u_walls, u_dots;
+uniform vec2 u_grid;
+uniform float u_cell, u_star, u_overcast;
+uniform float u_sharp, u_edge;           // one pixel of the screen, in css pixels; and how many of them one pixel of the walls is
+
 float dice(vec2 p) { return texture2D(u_noise, (mod(p, 256.) + .5) / 256.).g; }
 // How much of a pixel a dot covers, from the middle of the dot.
 float square(vec2 off) { vec2 in_ = clamp((${(DOT / 2).toFixed(3)} * u_cell - abs(off)) / u_sharp + .5, 0., 1.); return in_.x * in_.y; }
 
-// Stars: the same square dots, but let off the grid, for they turn slowly about a pole off the picture and have to glide.
-// Most only shine, and faintly. One in five twinkles.
-float stars(vec2 p) {
-  vec2 pole = vec2(.25, .79), from = (p - pole) * u_tall;
-  float a = u_time * .015, c = cos(a), s = sin(a), pitch = u_cell * 1.3;
-  vec2 at = vec2(from.x * c + from.y * s, from.y * c - from.x * s) / pitch, id = floor(at);
-  float seed = dice(id);
-  if (seed < .955) return 0.;
-  vec2 off = (at - id - .32 - .36 * vec2(dice(id + 31.), dice(id + 67.))) * pitch;
-  float much = dice(id + 91.), beat = .5 + .5 * sin(u_time * (.9 + much) + seed * 1800.);
-  return square(vec2(off.x * c - off.y * s, off.x * s + off.y * c)) * (.14 + .4 * much * much) * (dice(id + 13.) > .8 ? .35 + 1.25 * beat * beat : 1.);
+// The sky, and how much of it there still is before it is the page.
+vec4 sky(vec2 p) {
+  float t = clamp(1. - p.y / ${HORIZON}, 0., 1.), rise = pow(t * .95, 1.6);
+  vec3 c = mix(u_top, u_low, rise) + u_low * u_warm * .34 * exp(-max(p.y, 0.) * 5.5 - p.x * p.x * 9.);      // and a glow where the river ends
+  vec2 to = p - u_sun.xy;
+  float away = length(to) / .052, bright = smoothstep(.5, 1., u_shown) * u_sun.z;
+  // Rays that turn slowly round the sun, some long and some short, never the same for long.
+  vec2 round = to / max(length(to), 1e-4), slow = vec2(cos(u_time * .02), sin(u_time * .02));
+  round = vec2(round.x * slow.x - round.y * slow.y, round.x * slow.y + round.y * slow.x);
+  float ray = pow(soft(round * 4. + vec2(u_time * .22, 3.)) * (.5 + .6 * soft(round * 10. - vec2(u_time * .36, 9.))), 1.6);
+  c += u_sunInk * bright * (exp(-away * 1.7) * .3 + exp(-away * mix(2.4, .8, ray)) * ray * .5);
+  c = mix(c, u_sunInk, bright * smoothstep(.6, .3, away));
+  // Out of its dark the sky goes by its own light, made pale, and not by grey.
+  vec3 pale = mix(u_low / max(u_low.r, max(u_low.g, u_low.b)), vec3(1.), .42);
+  c = mix(c, pale, smoothstep(0., .62, (p.y - u_end.x) / (u_end.y - u_end.x)));
+  return vec4(c, 1.) * (1. - smoothstep(.34, 1., clamp((p.y - u_end.x) / (u_end.y - u_end.x), 0., 1.)));
+}
+
+// Stars: a few of the map's dots, here and there. They keep still, and faint. One in ten slowly comes and goes a little.
+float star(vec2 id) {
+  float seed = dice(id + 128.);
+  if (seed < .974) return 0.;
+  float much = dice(id + 31.), light = .1 + .34 * much * much;
+  return dice(id + 67.) > .9 ? light + .16 * (.5 + .5 * sin(u_time * (.6 + .5 * much) + seed * 900.)) : light;
 }
 
 void main() {
-  vec4 c = texture2D(u_smooth, v);
-  float high = v.y * u_size.y / u_tall - ${(1 - HORIZON).toFixed(3)}, sky = high > 0. ? left(high) : 1., open = clamp((1. - c.a) / (1. - ${OPEN} * sky), 0., 1.);
-  c.a = 1. - open * (1. - sky);
-  vec2 at = vec2(v.x - .5, 1. - v.y) * u_size / u_cell, cell = floor(at), side = vec2(1., -1.) / u_grid, zero = vec2(.5, 1.);
-  if (u_star > .01 && high > 0. && sky > 0. && open > 0.) c.rgb = mix(c.rgb, vec3(.92, .95, 1.) * c.a, stars(vec2((v.x - .5) * u_size.x / u_tall, high)) * u_star * open * sky * smoothstep(.5, 1., u_shown) * smoothstep(0., .1, high));
-  // What the dots shed around them: without it, squares with gaps between them would come out far darker than what they stand for.
-  vec4 shed = texture2D(u_dots, at * side + zero) * open;
-  if (shed.a > 0.) {
-    vec4 one = texture2D(u_dots, (cell + .5) * side + zero) * open;
-    shed *= (high > 0. ? mix(.5, .8, u_overcast) : .3) * smoothstep(0., .3, shed.a);
-    one *= square((at - cell - .5) * u_cell);
-    c = c * (1. - shed.a) + shed;
-    c = c * (1. - one.a) + one;
+  vec4 wall = texture2D(u_walls, v);
+  // The walls are drawn with fewer pixels than the screen has. Their edge is put back where it runs, one pixel of the screen wide.
+  float solid = clamp((wall.a - .5) * mix(1., max(1., u_edge * 1.5), smoothstep(.96, 1., u_shown)) + .5, 0., 1.);
+  vec4 c = vec4(0.);
+  if (solid < 1.) {
+    vec2 p = place(v), at = vec2(v.x - .5, 1. - v.y) * u_size / u_cell, cell = floor(at), side = vec2(1., -1.) / u_grid, zero = vec2(.5, 1.);
+    float dot_ = square((at - cell - .5) * u_cell);
+    c = sky(p);
+    if (p.y < 0.) {
+      // The river's bed, dark under its dots, going over into the sky far off.
+      vec3 to = along(p);
+      float away = min(u_eye / max(-to.y, 1e-4), 160.), far = away * to.z;
+      c.rgb = mix(c.rgb, mix(bed(vec3(.012, .008, .024), u_cam + to.x * away - middle(away)), mix(u_top, u_low, .8), haze(far) * .96), come(far));
+    } else if (u_star > .01) c.rgb = mix(c.rgb, vec3(.92, .95, 1.) * c.a, star(cell) * dot_ * u_star * c.a * smoothstep(.5, 1., u_shown) * smoothstep(.02, .12, p.y));
+    // What the dots shed around them: without it, squares with gaps between them would come out far darker than what they stand for.
+    vec4 shed = texture2D(u_dots, at * side + zero);
+    if (shed.a > 0.) {
+      vec4 one = texture2D(u_dots, (cell + .5) * side + zero) * dot_;
+      shed *= (p.y > 0. ? mix(.5, .88, u_overcast) : .3) * smoothstep(0., .3, max(shed.a, max(shed.r, max(shed.g, shed.b))));
+      c = c * (1. - shed.a) + shed;
+      c = c * (1. - one.a) + one;
+    }
   }
+  c = c * (1. - solid) + vec4(wall.rgb / max(wall.a, 1e-3), 1.) * solid;
   c.rgb += (texture2D(u_noise, gl_FragCoord.xy / 256.).g - .5) / 160. * c.a;   // too fine to see; without it the dark walls show steps
   gl_FragColor = c;
 }`;
@@ -321,7 +322,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
     const spots = new Map<string, WebGLUniformLocation | null>();
     return { program, at: (name: string) => { if (!spots.has(name)) spots.set(name, gl.getUniformLocation(program, name)); return spots.get(name)!; } };
   };
-  const passes = [build(SMOOTH), build(DOTS), build(WHOLE)] as const;
+  const passes = [build(WALLS), build(DOTS), build(WHOLE)] as const;
   // Where the browser can say so, the shaders are waited for without holding the page up.
   const waiting = gl.getExtension("KHR_parallel_shader_compile");
   let made = false;
@@ -364,7 +365,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
       const across = Math.round(w * sharp), down = Math.round(height * sharp);
       if (canvas.width !== across || canvas.height !== down) { canvas.width = across; canvas.height = down; }
     },
-    /** `detail` is how many pixels of the smooth part there are to one of css. */
+    /** `detail` is how many pixels of the walls there are to one of css. */
     draw({ hour, violet, travelled, time, eye, shown }: Moment, detail: number) {
       if (!width || !ready()) return false;
       const i = Math.max(1, HOURS.findIndex((it) => hour < it.hour)), a = HOURS[i - 1], b = HOURS[i], t = (hour - a.hour) / (b.hour - a.hour);
@@ -381,15 +382,15 @@ export function createCanyon(canvas: HTMLCanvasElement) {
         gl.useProgram(program);
         gl.bindFramebuffer(gl.FRAMEBUFFER, sheet?.frame ?? null);
         gl.viewport(0, 0, sheet?.w ?? canvas.width, sheet?.h ?? canvas.height);
-        gl.uniform1i(at("u_noise"), 0); gl.uniform1i(at("u_smooth"), 1); gl.uniform1i(at("u_dots"), 2);
+        gl.uniform1i(at("u_noise"), 0); gl.uniform1i(at("u_walls"), 1); gl.uniform1i(at("u_dots"), 2);
         gl.uniform2f(at("u_size"), width, height); gl.uniform2f(at("u_grid"), cols, rows); gl.uniform2f(at("u_way"), Math.cos(way), Math.sin(way));
         one("u_tall", tall); gl.uniform2f(at("u_end"), end - .5, end); one("u_cell", cell); one("u_sharp", 1 / ratio); one("u_pixel", height / tall / sheets[0].h);
-        one("u_cam", bend(z)); one("u_eye", eye); one("u_time", time); one("u_shown", shown); gl.uniform1fv(at("u_bend"), bends);
+        one("u_edge", ratio * width / sheets[0].w); one("u_on", z); one("u_cam", bend(z)); one("u_eye", eye); one("u_time", time); one("u_shown", shown); gl.uniform1fv(at("u_bend"), bends);
         three("u_top", top); three("u_low", low); three("u_cloud", cloud); three("u_upR", upR); three("u_midR", midR); three("u_rimR", rimR); three("u_upL", upL); three("u_midL", midL); three("u_rimL", rimL);
         three("u_sun", [-.0864 * Math.cos(turn), sunY, there]); three("u_sunInk", [1, mix(.97, .93, warm / .85), mix(.9, .62, warm / .85)]);
         one("u_warm", warm); one("u_lit", mix(.6, 1, smooth(-.1, .12, up)));
         one("u_star", smooth(.06, -.45, up)); one("u_overcast", Math.min(1 - smooth(18.6, 20.4, hour), smooth(4, 5.2, hour))); one("u_aurora", Math.max(smooth(19.5, 22.5, hour), 1 - smooth(2, 4, hour)));
-        three("u_glow", violet ? [.62, .45, 1] : [.22, 1, .52]);
+        three("u_glow", violet ? [.54, .37, 1] : [.22, 1, .52]);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
       });
       return true;

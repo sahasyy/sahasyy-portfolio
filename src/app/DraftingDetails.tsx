@@ -855,12 +855,17 @@ export function PlacesMap() {
   const [panelHeight, setPanelHeight] = useState<number | null>(null);
 
   useEffect(() => {
-    const update = () => setNow(Date.now());
+    // Night moves by one dot in about eleven minutes, and setting all the dots anew holds the page up for a moment, which
+    // shows in whatever is moving. So it is done seldom, and only while the map can be seen.
+    const often = 5 * 60_000;
+    let at = Date.now(), near = true;
+    const update = () => { at = Date.now(); setNow(at); };
     const first = window.setTimeout(() => { update(); setFlying(!reducedMotion()); }, 0);
-    const timer = window.setInterval(update, 20_000);
+    const timer = window.setInterval(() => { if (near) update(); }, often);
     const node = root.current;
     const observer = new IntersectionObserver(([entry]) => {
-      setInView(entry.isIntersecting);
+      setInView(near = entry.isIntersecting);
+      if (near && Date.now() - at > often) update();
       if (entry.isIntersecting && entry.intersectionRatio >= .25) setSeen(true);
     }, { threshold: [0, .25] });
     if (node) observer.observe(node);

@@ -14,7 +14,7 @@ import { GRID } from "./world-grid";
  */
 const FLOWN = 16, HIGHER = 1.1;                      // how much further on, and how much lower, you are once it has been scrolled into view
 const LULL: Moment = { ...clock(35), violet: false, travelled: 8 * SPEED, time: 8, eye: EYE, shown: 1 };
-const AREA = 9e5;                                    // the smooth part is drawn with no more pixels than this
+const AREA = 4.2e5;                                  // the walls are drawn with no more pixels than this, and their edges then cut sharp
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export default function River() {
@@ -48,7 +48,7 @@ export default function River() {
       frame = requestAnimationFrame(tick);
       if (now - last < 10) return;                   // no more than about sixty a second, on a screen that could show twice that
       const step = Math.min(now - last, 100) / 1000; last = now;
-      // Where a device cannot keep up, the smooth part is made smaller; there is nothing fine in it to lose.
+      // Where a device cannot keep up, the walls are drawn smaller; there is nothing fine on them to lose.
       slow = slow * .96 + (step > .024 ? .04 : 0);
       if (slow > .5 && less > .5) { less *= .8; slow = 0; }
       time += step; arrived += (come() - arrived) * (1 - Math.exp(-3.8 * step));
