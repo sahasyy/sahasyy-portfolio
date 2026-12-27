@@ -7,7 +7,7 @@
   --paper: #fff; --sheet: #fff; --shade: #f4f4f4;
   --ink: #111; --muted: #666; --line: #e8e9f2; --pill: #eceefe;
   --blue: #3b45e0; --blue-deep: #181a5e; --fox: #ff7a2e; --fox-deep: #c84600;
-  --column: min(880px, calc(100% - 48px));
+  --column: min(880px, calc(100% - 48px)); --bar: 80px;
   --heading: 560 18px/1.4 var(--font-sans), sans-serif;
   --ease-out: cubic-bezier(.2, .8, .2, 1);
   position: relative;
@@ -36,10 +36,16 @@
 .skipLink { position: fixed; z-index: 95; top: -100px; left: 20px; padding: 12px 18px; background: var(--ink); color: var(--paper); }
 .skipLink:focus { top: 12px; }
 
-.topbar { position: sticky; top: 0; z-index: 50; }
-/* White behind the header only as wide as the column, soft at its edges, so that it never cuts the canyon's walls at the sides. */
-.topbar::before { content: ""; position: absolute; inset: 0 calc((100% - var(--column)) / 2 - 24px) -20px; background: var(--paper); mask: linear-gradient(#000 calc(100% - 28px), transparent), linear-gradient(90deg, transparent, #000 24px calc(100% - 24px), transparent); mask-composite: intersect; pointer-events: none; }
-.navigation { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 80px; }
+/* Laid over the page like ink: whatever is white in it lets the canyon's sky through, the paper round the lit name too. */
+.topbar { position: sticky; top: 0; z-index: 50; mix-blend-mode: multiply; }
+/*
+ * White behind the header, for the words to go under: only as wide as the column, and soft at its edges. It belongs to the
+ * words and not to the header, so at the foot of the page it leaves with the last of them, and the canyon's sky has the
+ * whole window. The room under the last words is what keeps them from ever being seen behind the header without it.
+ */
+.site main { padding-bottom: 110px; }
+.site main::before { content: ""; position: sticky; z-index: 49; top: 0; display: block; height: calc(var(--bar) + 20px); margin: calc(-1 * var(--bar)) calc((100% - var(--column)) / 2 - 24px) -20px; background: var(--paper); mask: linear-gradient(#000 calc(100% - 28px), transparent), linear-gradient(90deg, transparent, #000 24px calc(100% - 24px), transparent); mask-composite: intersect; pointer-events: none; }
+.navigation { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--bar); }
 .navigation nav { margin-right: -15px; }
 .brand { position: relative; font: 400 31px/1.2 var(--font-dot), monospace; white-space: nowrap; }
 
@@ -83,12 +89,12 @@
  * low window, so that its walls keep clear of the header. Its sky and its walls go on past the top of the frame, behind the
  * page, into the room that is left above it.
  */
-.foot { position: relative; z-index: -1; margin-top: auto; padding-top: 392px; pointer-events: none; }
+.foot { position: relative; z-index: -1; margin-top: auto; padding-top: 282px; pointer-events: none; }
 .land { position: relative; overflow: clip visible; }
 .land i { display: block; }
 .whole { position: relative; left: 50%; width: max(100%, calc(var(--column) / 128 * 214)); aspect-ratio: 512 / 225; max-height: min(78svh, max(46svh, (100svh - 96px - .44 * min(880px, 100vw)) * 1.8)); translate: -50%; }
-/* How far the sky goes on above the frame: up to the header once you are at the foot of the page, at any size of window, and never into the words above. */
-.air { position: absolute; bottom: 100%; width: 0; height: clamp(40px, 100svh - 100% - 16px, 348px); }
+/* How far the sky goes on above the frame: to the top of the window once you are at the foot of the page, at any size of window, and never into the words above. */
+.air { position: absolute; bottom: 100%; width: 0; height: clamp(40px, 100svh - 100% + 48px, 408px); }
 .land canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease-out; }
 .land canvas[data-ready] { opacity: 1; }
 /* Where the canyon cannot be drawn, its sunset stands in for it. */
@@ -102,8 +108,7 @@
 @media (max-width: 860px) { .identity { --type: 19px; --gap: 28px; grid-template-columns: 372px 1fr; } }
 @media (max-width: 780px) { .identity { --type: 18px; grid-template-columns: 356px 1fr; } }
 @media (max-width: 720px) {
-  .site { --column: calc(100% - 40px); font-size: 17px; }
-  .navigation { height: 68px; }
+  .site { --column: calc(100% - 40px); --bar: 68px; font-size: 17px; }
   .navigation nav { margin-right: -11px; }
   .brand { font-size: 27px; }
   .last { display: none; }
@@ -111,8 +116,8 @@
   .words { min-height: 0; }
   .face { grid-row: 1; width: calc(var(--share) * 100%); }
   .panel { padding-top: 20px; }
-  .foot { padding-top: 212px; }
-  .air { max-height: 184px; }
+  .foot { padding-top: 102px; }
+  .air { max-height: 204px; }
 }
 @media (max-width: 379px) { .brand { font-size: 23px; } }
 @media (max-width: 359px) { .navigation { gap: 8px; } .brand { font-size: 21px; } .navigation nav { margin-right: -7px; } }
