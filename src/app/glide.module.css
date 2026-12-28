@@ -47,10 +47,10 @@
  */
 .glide {
   --word: var(--blue);
-  --top: #fff; --middle: #f7f8ff; --foot: #e9ecff; --sheen: rgb(255 255 255 / 0); --pool: #fff;
-  --edge: 92 106 240; --thick: .24; --crescent: 255 255 255; --near: .95; --far: .9; --gather: .3;
-  --rim: rgb(116 148 255 / .62), rgb(92 106 240 / .34) 30%, rgb(92 106 240 / .18) 54%, rgb(255 168 108 / .52) 78%, rgb(112 122 250 / .55) 96%;
-  --below: 0 1px 2px rgb(36 42 150 / .1), 0 7px 16px rgb(59 69 224 / .16);
+  --top: #e8ecff; --middle: #fdfdff; --foot: #e7ebff; --sheen: #fff; --pool: rgb(102 118 255 / .44);
+  --edge: 72 88 242; --thick: .34; --crescent: 255 255 255; --near: 1; --far: .95; --gather: .44;
+  --rim: rgb(82 106 252 / .9) 4%, rgb(94 112 248 / .46) 30%, rgb(94 112 248 / .26) 54%, rgb(255 152 86 / .58) 78%, rgb(84 96 240 / .85) 96%;
+  --below: 0 1px 2px rgb(36 42 150 / .15), 0 8px 18px rgb(76 92 255 / .27);
 }
 @media screen and (prefers-color-scheme: dark) {
   .glide {
