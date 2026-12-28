@@ -10,9 +10,10 @@ import { DOT } from "./world-grid";
  * The page it stands on is white. So the picture is let go on above its frame until the walls have come to their tops, and
  * they stand whole against the page; only the sky between them thins out into it.
  *
- * It is drawn in three goes: the walls, which may be made smaller than the window as nothing on them is sharp; the dots, one
- * pixel each; and then the whole, at the screen's full sharpness. There the sky is finished first, dots and all, and the
- * walls are laid over it with a clean edge, so that nothing in the sky can ever show in front of them.
+ * It is drawn in three goes: the walls, which may be made smaller than the window as nothing on them is sharp but their edges;
+ * the dots, one pixel each; and then the whole, at the screen's full sharpness. There the sky is finished first, dots and all,
+ * and the walls are laid over it, so that nothing in the sky can ever show in front of them. Wherever an edge runs, against
+ * the sky or against another wall, the walls are worked out once more for every pixel of the screen: enlarged, it would go in steps.
  */
 const SLICES = 82, NEAR = .5, GROWTH = 1.068;        // how the canyon is looked down: this many steps, each longer than the last
 const LENS = 2 * Math.tan(.6), HORIZON = .57;        // how wide the eye sees, and how far down the picture the horizon is
@@ -54,9 +55,9 @@ float haze(float far) { return smoothstep(30., 108., far); }
 vec3 bed(vec3 c, float d) { return mix(c, vec3(.145, .107, .356) * mix(.7, 1., u_sun.z), smoothstep(3.4, .5, abs(d)) * .6); }
 `;
 
-const WALLS = `${SHARED}
+/** The walls, as they are seen through one point of the picture. */
+const CANYON = `
 uniform vec3 u_upL, u_midL, u_rimL, u_upR, u_midR, u_rimR;
-uniform float u_pixel;                   // one pixel of this pass, in heights of the frame
 
 // A point on a wall: d from the middle of the river, h above it, far away.
 vec3 rock(float d, float h, float far, float lean) {
@@ -71,10 +72,13 @@ vec3 rock(float d, float h, float far, float lean) {
   return mix(bed(c, d), mix(u_top, u_low, .8), haze(far) * .96);
 }
 
-void main() {
-  vec2 p = place(v);
+// How far it is up the slope of a wall for each step up, here: a wall is as steep as three to one, and a pixel then reaches over that much more height.
+float steep(float d) { float t = clamp((d - BED) / (BROW - BED), 0., 1.), up = 6. * TALL / (BROW - BED) * t * (1. - t); return sqrt(1. + up * up); }
+
+// What is seen through a point, a pixel being this large there, in heights of the frame. Its last part is how much of the pixel is wall.
+vec4 canyon(vec2 p, float pixel) {
   vec3 to = along(p);
-  float X = to.x, Y = to.y, foot = u_pixel * ${(LENS * 1.15).toFixed(4)};
+  float X = to.x, Y = to.y, foot = pixel * ${(LENS * 1.15).toFixed(4)};
   float z = ${NEAR}, z0 = 0., z1 = 0., g0 = 9., g1 = 9., b0 = 0., b1 = u_cam, clear = 1.;
   vec4 c = vec4(0.);
   for (int i = 0; i < ${SLICES}; i++) {
@@ -83,9 +87,9 @@ void main() {
     float d = u_cam + X * z - b, g = y - wall(abs(d));
     if (y == 0. && abs(d) < BED) break;
     if (g < 0.) {
-      // Into a wall between this step and the last: closed in on from both ends.
+      // Into a wall between this step and the last: closed in on from both ends, each counting for less the longer it stays put.
       float a = z1, w = z, ga = g1, gw = g, m = z, bm = b;
-      for (int k = 0; k < 4; k++) { m = mix(a, w, clamp(ga / (ga - gw), .04, .96)); bm = mix(b1, b, (m - z1) / (z - z1)); float gm = u_eye + Y * m - wall(abs(u_cam + X * m - bm)); if (gm < 0.) { w = m; gw = gm; } else { a = m; ga = gm; } }
+      for (int k = 0; k < 4; k++) { m = mix(a, w, clamp(ga / (ga - gw), .04, .96)); bm = mix(b1, b, (m - z1) / (z - z1)); float gm = u_eye + Y * m - wall(abs(u_cam + X * m - bm)); if (gm < 0.) { w = m; gw = gm; ga *= .5; } else { a = m; ga = gm; gw *= .5; } }
       float here = come(m * to.z);
       c += clear * here * vec4(rock(u_cam + X * m - bm, u_eye + Y * m, m * to.z, (b - b1) / (z - z1)), 1.);
       clear *= 1. - here; break;
@@ -93,7 +97,7 @@ void main() {
     if (g1 < g0 && g1 <= g && i > 1) {
       // It has just passed over a brow. If it all but touched, the brow covers part of this pixel, which is what keeps its edge smooth.
       float curve = g0 - 2. * g1 + g;
-      if (curve > 0. && g1 - (g0 - g) * (g0 - g) / (8. * curve) < .12 + foot * z1) {
+      if (curve > 0. && g1 - (g0 - g) * (g0 - g) / (8. * curve) < .12 + foot * z1 * 3.2) {
         float lo = z0, hi = z, m = z1, bm = b1, least = g1, bow = ((b - b1) / (z - z1) - (b1 - b0) / (z1 - z0)) / (z - z0);
         for (int k = 0; k < 6; k++) {
           float m1 = mix(lo, hi, .4), m2 = mix(lo, hi, .6);
@@ -101,14 +105,14 @@ void main() {
           float a1 = u_eye + Y * m1 - wall(abs(u_cam + X * m1 - c1)), a2 = u_eye + Y * m2 - wall(abs(u_cam + X * m2 - c2));
           if (a1 < a2) { hi = m2; if (a1 < least) { least = a1; m = m1; bm = c1; } } else { lo = m1; if (a2 < least) { least = a2; m = m2; bm = c2; } }
         }
-        float some = clamp(1. - least / (foot * m), 0., 1.) * come(m * to.z);
+        float some = clamp(1. - least / (foot * m * steep(abs(u_cam + X * m - bm))), 0., 1.) * come(m * to.z);
         if (least < 0.) {
           // It went in between two steps after all: back to where it did, or the wall would be lit there as its brow is.
           float a = z0, ga = g0, w = m, gw = least;
           for (int k = 0; k < 5; k++) {
             m = mix(a, w, clamp(ga / (ga - gw), .06, .94)); bm = b1 + (m - z1) * ((b - b1) / (z - z1) + bow * (m - z));
             float gm = u_eye + Y * m - wall(abs(u_cam + X * m - bm));
-            if (gm < 0.) { w = m; gw = gm; } else { a = m; ga = gm; }
+            if (gm < 0.) { w = m; gw = gm; ga *= .5; } else { a = m; ga = gm; gw *= .5; }
           }
         }
         if (some > 0.) { c += clear * some * vec4(rock(u_cam + X * m - bm, u_eye + Y * m, m * to.z, (b - b1) / (z - z1)), 1.); clear *= 1. - some; }
@@ -118,8 +122,12 @@ void main() {
     if (Y > 0. && y > TALL + .5) break;
     z0 = z1; g0 = g1; b0 = b1; z1 = z; g1 = g; b1 = b; z *= ${GROWTH};
   }
-  gl_FragColor = c;
+  return c;
 }`;
+
+const WALLS = `${SHARED}${CANYON}
+uniform float u_pixel;                   // one pixel of this pass, in heights of the frame
+void main() { gl_FragColor = canyon(place(v), u_pixel); }`;
 
 const DOTS = `${SHARED}
 uniform vec2 u_grid;                     // how many dots across and down
@@ -240,11 +248,11 @@ void main() {
   gl_FragColor = vec4(c.rgb * c.a, c.a);
 }`;
 
-const WHOLE = `${SHARED}
+const WHOLE = `${SHARED}${CANYON}
 uniform sampler2D u_walls, u_dots;
-uniform vec2 u_grid;
+uniform vec2 u_grid, u_near;             // u_near: one pixel of the walls, as a part of the picture
 uniform float u_cell, u_star, u_overcast;
-uniform float u_sharp, u_edge;           // one pixel of the screen, in css pixels; and how many of them one pixel of the walls is
+uniform float u_sharp;                   // one pixel of the screen, in css pixels
 
 float dice(vec2 p) { return texture2D(u_noise, (mod(p, 256.) + .5) / 256.).g; }
 // How much of a pixel a dot covers, from the middle of the dot.
@@ -294,12 +302,13 @@ float star(vec2 id) {
 }
 
 void main() {
-  vec4 wall = texture2D(u_walls, v);
-  // The walls are drawn with fewer pixels than the screen has. Their edge is put back where it runs, one pixel of the screen wide.
-  float solid = clamp((wall.a - .5) * mix(1., max(1., u_edge * 1.5), smoothstep(.96, 1., u_shown)) + .5, 0., 1.);
-  vec4 c = vec4(0.);
-  if (solid < 1.) {
-    vec2 p = place(v), at = vec2(v.x - .5, 1. - v.y) * u_size / u_cell, cell = floor(at), side = vec2(1., -1.) / u_grid, zero = vec2(.5, 1.);
+  vec2 p = place(v);
+  vec4 wall = texture2D(u_walls, v), c = vec4(0.);
+  // The walls were drawn with fewer pixels than the screen has. Where those next to each other are not alike an edge runs, and it is drawn here.
+  vec4 apart = max(max(abs(texture2D(u_walls, v + vec2(u_near.x, 0.)) - wall), abs(texture2D(u_walls, v - vec2(u_near.x, 0.)) - wall)), max(abs(texture2D(u_walls, v + vec2(0., u_near.y)) - wall), abs(texture2D(u_walls, v - vec2(0., u_near.y)) - wall)));
+  if (max(max(apart.r, apart.g), max(apart.b, apart.a)) > .03) wall = canyon(p, u_sharp / u_tall);
+  if (wall.a < 1.) {
+    vec2 at = vec2(v.x - .5, 1. - v.y) * u_size / u_cell, cell = floor(at), side = vec2(1., -1.) / u_grid, zero = vec2(.5, 1.);
     float dot_ = square((at - cell - .5) * u_cell);
     c = sky(p);
     if (p.y < 0.) {
@@ -317,7 +326,7 @@ void main() {
       c = c * (1. - one.a) + one;
     }
   }
-  c = c * (1. - solid) + vec4(wall.rgb / max(wall.a, 1e-3), 1.) * solid;
+  c = c * (1. - wall.a) + wall;
   c.rgb += (texture2D(u_noise, gl_FragCoord.xy / 256.).g - .5) / 160. * c.a;   // too fine to see; without it the dark walls show steps
   gl_FragColor = c;
 }`;
@@ -428,7 +437,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
         gl.uniform1i(at("u_noise"), 0); gl.uniform1i(at("u_walls"), 1); gl.uniform1i(at("u_dots"), 2);
         gl.uniform2f(at("u_size"), width, height); gl.uniform2f(at("u_grid"), cols, rows); gl.uniform2f(at("u_way"), Math.cos(way), Math.sin(way));
         one("u_tall", tall); one("u_whole", whole); one("u_broad", broad); gl.uniform2f(at("u_end"), end * (.27 + .11 * dark), end); one("u_cell", cell); one("u_sharp", 1 / ratio); one("u_pixel", height / tall / sheets[0].h);
-        one("u_edge", ratio * width / sheets[0].w); one("u_on", z); one("u_cam", bend(z)); one("u_eye", eye); one("u_time", time); one("u_shown", shown); gl.uniform1fv(at("u_bend"), bends);
+        gl.uniform2f(at("u_near"), 1 / sheets[0].w, 1 / sheets[0].h); one("u_on", z); one("u_cam", bend(z)); one("u_eye", eye); one("u_time", time); one("u_shown", shown); gl.uniform1fv(at("u_bend"), bends);
         three("u_top", top); three("u_low", low); three("u_cloud", cloud); three("u_upR", upR); three("u_midR", midR); three("u_rimR", rimR); three("u_upL", upL); three("u_midL", midL); three("u_rimL", rimL);
         three("u_sun", [-.0864 * Math.cos(turn), sunY, there]); three("u_sunInk", [1, mix(.97, .93, warm / .85), mix(.9, .62, warm / .85)]);
         one("u_warm", warm); one("u_lit", mix(.6, 1, smooth(-.1, .12, up)));

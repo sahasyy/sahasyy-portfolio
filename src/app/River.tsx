@@ -14,7 +14,7 @@ import { GRID } from "./world-grid";
  */
 const FLOWN = 16, HIGHER = 1.1;                      // how much further on, and how much lower, you are once it has been scrolled into view
 const LULL: Moment = { ...clock(35), violet: false, travelled: 8 * SPEED, time: 8, eye: EYE, shown: 1 };
-const AREA = 4.2e5;                                  // the walls are drawn with no more pixels than this, and their edges then cut sharp
+const AREA = 2e5;                                    // the walls are drawn with no more pixels than this. Only their edges need the screen's own (canyon-scene.ts)
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
 export default function River() {
