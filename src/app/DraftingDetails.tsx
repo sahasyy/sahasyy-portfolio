@@ -800,18 +800,19 @@ const DOTS = [
   ...DETAILS.map(({ dots, lens, centre, scale }) => dots.map((dot) => ({ x: lens.x + (dot.x - centre.x) * scale, y: lens.y + (dot.y - centre.y) * scale }))),
 ];
 /** From the land's own colour to full ink. To orange it goes the way the sunrise does, by purple and rose, as blue and orange mixed are brown. */
-const DAWN = [[176, 138, 224], [240, 146, 156], [255, 122, 46]], BLUE = [[59, 69, 224]];
+const DAWN = [[176, 138, 224], [240, 146, 156], [255, 122, 46]], BLUE = [[59, 69, 224]], LIGHT = [[223, 229, 255]];
 const blend = (own: number[], way: number[][], share: number) => {
   const stops = [own, ...way], at = share * way.length, from = Math.min(way.length - 1, Math.floor(at));
   return `rgb(${stops[from].map((part, i) => Math.round(part + (stops[from + 1][i] - part) * (at - from))).join(" ")})`;
 };
 /**
  * A ring going out through the land from where it was pressed, as if it were water: each dot swells and takes on ink as the
- * ring reaches it, less the further out it is, and is itself again. Orange from a place, blue from anywhere else.
+ * ring reaches it, less the further out it is, and is itself again. Orange from a place, blue from anywhere else; on a dark page
+ * that blue would put the dots out, so there they light up instead.
  */
 function ripple(plate: Element, x: number, y: number, place: boolean) {
   if (reducedMotion()) return;
-  const reach = place ? 14 : 10, way = place ? DAWN : BLUE;
+  const reach = place ? 14 : 10, way = place ? DAWN : matchMedia("(prefers-color-scheme: dark)").matches ? LIGHT : BLUE;
   plate.querySelectorAll("[data-land]").forEach((land, which) => DOTS[which].forEach((dot, index) => {
     const far = Math.hypot(dot.x - x, dot.y - y), left = 1 - far / reach;
     if (left <= 0) return;

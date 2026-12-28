@@ -77,6 +77,7 @@ function Stage({ onOver }: { onOver: () => void }) {
     const chance = (from: number, to: number) => from + (to - from) * Math.random();
     const way = chance(-1, 1) < 0 ? -1 : 1, throws = [[0, chance(1, 1.6)], [4, chance(.35, .8)], [8, chance(.35, .8)], [10, chance(.2, .5)]], drift = [chance(0, 6), chance(0, 6)];
     shader.set("u_seed", chance(0, 60)); shader.set("u_way", way);
+    const dark = matchMedia("(prefers-color-scheme: dark)");
 
     let clock = 0, next = 0, pulse = 0, last = performance.now(), frame = 0, turn = 0, tall = 1;
     const sound = createSound(() => clock);
@@ -103,7 +104,7 @@ function Stage({ onOver }: { onOver: () => void }) {
       const size = .205 * Math.min(1.3, tall) * (.55 + .45 * smooth(0, 1.3, age) * (1 - smooth(1.5, HOME, going))) * (1 + .035 * Math.sin(clock * 1.3)) * (.86 + .14 * still) * blown;
       shader.set("u_cloud", .030 * Math.sin(clock * .80 + drift[0]) * still, .026 * Math.cos(clock * .63 + drift[1]) * still, size);
       shader.set("u_time", clock * 1.2 + 8); shader.set("u_turn", turn); shader.set("u_age", age);
-      shader.set("u_show", smooth(0, .9, age) * (1 - smooth(1.7, HOME, going)));
+      shader.set("u_bright", dark.matches ? 1 : 0); shader.set("u_show", smooth(0, .9, age) * (1 - smooth(1.7, HOME, going)));
       shader.set("u_fill", going ? 0 : smooth(.06, .60, since)); shader.set("u_field", smooth(.24, .62, since) * (1 - smooth(.4, 1.7, going)));
       shader.set("u_swirl", way * swirl);
       shader.set("u_home", home);

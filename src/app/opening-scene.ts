@@ -94,6 +94,7 @@ uniform float u_fill;    // the screen filling in behind it
 uniform float u_field;   // the cloud giving way to the field
 uniform float u_home;    // 0 to 1, the field being drawn back in to the cloud
 uniform float u_night;   // 0 to 1, how much of the navy is there
+uniform float u_bright;  // 1 where the page round the cloud is dark, and 0 where it is white
 const float GRAIN = .055;
 
 // The cloud. Gives back its blue and how much of the page it covers, and its glow.
@@ -118,7 +119,9 @@ vec4 cloud(vec2 q, out vec2 glow) {
   // The far side from the warm one goes down towards navy, though not to the rim, which has the white page to fade into. The
   // lighter orange is on the side the warm one is headed for.
   vec2 warm = vec2(cos(a2), sin(a2)); float ahead = smoothstep(-.35, .55, dot(b - out2 * warm, vec2(warm.y, -warm.x)));
-  c = shaded(c, .62 * old * smoothstep(-.25, .95, -dot(b, warm)) * (1. - smoothstep(.35, 1.25, length(o) / reach)));
+  // On a dark page navy would be a hole in it: there is none there, and the deep blues are lifted, the deeper the more.
+  c = shaded(c, (1. - u_bright) * .62 * old * smoothstep(-.25, .95, -dot(b, warm)) * (1. - smoothstep(.35, 1.25, length(o) / reach)));
+  c = mix(c, vec3(.80, .87, 1.), u_bright * .5 * smoothstep(.72, .2, dot(c, vec3(.21, .72, .07))));
   glow = vec2(n2 / (n2 + cool) * 1.36, ahead);
   return vec4(c, cover * u_show);
 }
@@ -137,6 +140,8 @@ void main() {
   float front = mix(.14, length(.5 * u_size / side) + .24, u_fill);
   float spread = smoothstep(0., .32, u_fill) * (1. - smoothstep(front - .34, front + .20, length(q)));
   float there = 1. - (1. - lit.a) * (1. - spread);
+  // Orange going out into the dark would be brown. It goes out like an ember, by way of red.
+  colour = mix(colour, colour * vec3(1., .58, .74), u_bright * smoothstep(.1, .7, glow.x) * (1. - there));
 
   // Grain, like the tooth of a sheet of paper: it stays where it is and the light goes by underneath. Dealt out afresh
   // every frame it would be the static on a television. Each speck is set against those round it, which leaves only the
@@ -162,6 +167,6 @@ void main() {
   c = clamp(warmed(c, glow), 0., 1.);
   vec3 ink = pow(c, vec3(u_deep * (1. + .62 * smoothstep(.62, .84, dot(c, vec3(.21, .72, .07))))));
   // As light it is lifted instead, the deeper it is the more.
-  vec3 light = mix(c, vec3(1.), .42 * smoothstep(.72, .2, dot(c, vec3(.21, .72, .07))));
+  vec3 light = mix(c, vec3(1.), .56 * smoothstep(.72, .2, dot(c, vec3(.21, .72, .07))));
   gl_FragColor = vec4(mix(ink, light, u_bright), 1.);
 }`;

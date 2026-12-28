@@ -3,7 +3,8 @@
  * dots: the name in the opening's own moving light (Lit.tsx), the headshot in one still moment of it, and the map. What is read stays black and
  * grey: a link has its blue in the line under it, and orange is kept for the few things to notice (where I live, a first prize).
  *
- * On a device set to dark the page is the canyon's night sky, all but black, and the same few colours are lighter so that they read on it.
+ * On a device set to dark the page is the canyon's night sky, all but black, and every colour has a lighter one of its own for it: what
+ * is deep on white would sink into the dark.
  */
 .site {
   --paper: #fff; --sheet: #fff; --shade: #f4f4f4;
@@ -29,8 +30,8 @@
 @media screen and (prefers-color-scheme: dark) {
   .site {
     --paper: #0b0c13; --sheet: #0b0c13; --shade: #14151f;
-    --ink: #eeeff5; --muted: #9c9eac; --line: #222431; --pill: #232750; --picked: #333a8c; --hush: .42;
-    --blue: #97a1ff; --blue-deep: #2b3090; --fox: #ff8440; --fox-deep: #ff9d66;
+    --ink: #f1f2f8; --muted: #a6a8b6; --line: #2a2d3d; --pill: #2d3368; --picked: #3d459f; --hush: .42;
+    --blue: #a6afff; --blue-deep: #4852dc; --fox: #ff9152; --fox-deep: #ffa877;
   }
 }
 :where(.site) :where(h1, h2, p) { margin: 0; }

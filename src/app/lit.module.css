@@ -6,7 +6,7 @@
 .ink { display: block; background: #fff; color: #000; mix-blend-mode: screen; }
 /* On a dark page it is all turned round: black covers the light, and white lets it through. */
 @media screen and (prefers-color-scheme: dark) {
-  .lit { background-image: linear-gradient(100deg, #7f8aff, #8fb4ff 45%, #cf8cf0 72%, #ffa566); }
+  .lit { background-image: linear-gradient(100deg, #98a2ff, #a3c2ff 45%, #d9a2f5 72%, #ffb27c); }
   .ink { background: #000; color: #fff; mix-blend-mode: multiply; }
 }
 /* Paper takes no light, and a person's own colours come first. */

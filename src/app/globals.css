@@ -36,7 +36,7 @@ html {
 /* The page goes by the device: light or dark, from the first thing painted. Paper is always white. */
 html { background: #fff; color-scheme: light; }
 body { margin: 0; color: #111; -webkit-font-smoothing: antialiased; }
-@media screen and (prefers-color-scheme: dark) { html { background: #0b0c13; color-scheme: dark; } body { color: #eeeff5; } }
+@media screen and (prefers-color-scheme: dark) { html { background: #0b0c13; color-scheme: dark; } body { color: #f1f2f8; } }
 button, input, select, textarea { font: inherit; }
 button, a, input, select { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }

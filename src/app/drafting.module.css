@@ -208,18 +208,18 @@
 @media (max-width: 359px) { .visitorsHead { margin-right: -7px; } }
 @media (prefers-reduced-motion: reduce) { .mapPanel { transition: none; } .ranking li, .bar::after { animation: none; } }
 
-/* On a dark page the land is lit the other way round: bright where it is day, and going down into the dark where it is night. */
+/* On a dark page the land is lit the other way round: brightest where it is day, and a deeper blue, but still a light one, where it is night. */
 @media screen and (prefers-color-scheme: dark) {
-  .land rect { fill: #93a9f5; }
-  .land rect[data-sky="n"] { fill: #3b429f; }
-  .land rect[data-sky="1"] { fill: #7a5cb8; }
-  .land rect[data-sky="2"] { fill: #cf6a83; }
-  .land rect[data-sky="3"] { fill: #ff8b4a; }
-  .land rect[data-sky="4"] { fill: #ffc199; }
-  .placesMap[data-view="visitors"] .land rect { fill: #55619f; }
-  .placesMap[data-view="visitors"] .land rect:is([data-sky="n"], [data-sky="1"]) { fill: #31366f; }
+  .land rect { fill: #a6baff; }
+  .land rect[data-sky="n"] { fill: #6b74e8; }
+  .land rect[data-sky="1"] { fill: #a788ea; }
+  .land rect[data-sky="2"] { fill: #f294a4; }
+  .land rect[data-sky="3"] { fill: #ffa366; }
+  .land rect[data-sky="4"] { fill: #ffd3b5; }
+  .placesMap[data-view="visitors"] .land rect { fill: #7583cc; }
+  .placesMap[data-view="visitors"] .land rect:is([data-sky="n"], [data-sky="1"]) { fill: #4b529f; }
   .callout, .calloutLeader, .lensRim { stroke: rgb(236 238 250 / .5); }
   .lensGrid { stroke: rgb(236 238 250 / .1); }
   .nobody, .ranking li { color: var(--muted); }
-  .bar { background: rgb(236 238 250 / .12); }
+  .bar { background: rgb(236 238 250 / .16); }
 }

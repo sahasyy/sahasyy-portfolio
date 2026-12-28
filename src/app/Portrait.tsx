@@ -14,13 +14,13 @@ import { DOT, GRID } from "./world-grid";
  * It is a drawing in lines more than a photograph: hair, brows, eyes and smile are where the dots are strong. On a dark page they
  * are strong in the same places, only drawn in light, or it would be another picture. What is behind the head is the faintest on both.
  */
-const LEVELS = 16, FAINTEST = .09, INK = .93, DIMMEST = .2, LIGHT = 1;
+const LEVELS = 16, FAINTEST = .09, INK = .93, DIMMEST = .26, LIGHT = 1;
 const inset = (1 - DOT) / 2;
 /** From the outside of the first dot to the outside of the last, so that the dots themselves are the edge of the square. */
 const across = FACE.cells - inset * 2;
 /** An ink as light: as bright as its hue goes, and the deeper it was the more white there is in it. */
 const lit = (ink: string) => {
-  const parts = [1, 3, 5].map((at) => parseInt(ink.slice(at, at + 2), 16) / 255), top = Math.max(...parts), pale = .4 * (1 - .21 * parts[0] - .72 * parts[1] - .07 * parts[2]);
+  const parts = [1, 3, 5].map((at) => parseInt(ink.slice(at, at + 2), 16) / 255), top = Math.max(...parts), pale = .54 * (1 - .21 * parts[0] - .72 * parts[1] - .07 * parts[2]);
   return `#${parts.map((part) => Math.round(255 * (part / top + (1 - part / top) * pale)).toString(16).padStart(2, "0")).join("")}`;
 };
 /** One path for each colour within each shade: the same squares as a rect to a cell, at a fraction of the markup. */
