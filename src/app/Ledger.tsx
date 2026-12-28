@@ -1,4 +1,5 @@
-import type { CSSProperties, MouseEvent } from "react";
+import { useEffect, type CSSProperties, type RefObject } from "react";
+import { feel } from "./answer";
 import { Tick } from "./Feel";
 import { experiences, projects } from "./portfolio-data";
 import l from "./ledger.module.css";
@@ -22,31 +23,79 @@ export const PROJECTS: Entry[] = projects.map((item) => ({
   paragraphs: item.paragraphs, tools: item.tech.split(" / "), links: item.links,
 }));
 
+/** How long the page takes to go to a row, as long as the row takes to open; and how long it is then held there, while others shut. */
+const GO = 420, HOLD = 500;
+let going: AbortController | undefined;
+
 /**
- * Opening a row shuts the one that was open. If that one is further up, everything under it moves; this keeps the row that
- * was pressed where it is on the screen while that happens, unless somebody scrolls.
+ * Brings the page to where the whole of a row can be seen, with all that it has just opened to show. It goes no further than
+ * it has to, and not at all if everything is in view already; a row taller than the window starts under the header. How much
+ * room is kept above and below is the row's scroll-margin.
+ *
+ * Opening a row also shuts the one that was open, and if that is further up, everything under it moves. So where the row
+ * should be is worked out from the start, and it is kept to that a frame at a time, unless somebody scrolls.
+ *
+ * With `arriving` it is there at once, in the middle of the window: for a link that leads to it.
  */
-function hold({ currentTarget: row }: MouseEvent<HTMLElement>) {
-  const top = row.getBoundingClientRect().top, until = performance.now() + 500, given = new AbortController();
-  for (const scroll of ["wheel", "touchmove"]) addEventListener(scroll, () => given.abort(), { passive: true, signal: given.signal });
-  const keep = () => {
-    if (given.signal.aborted) return;
-    const off = row.getBoundingClientRect().top - top;
-    if (Math.abs(off) >= 1) scrollBy({ top: off, behavior: "instant" });
-    if (performance.now() < until) requestAnimationFrame(keep); else given.abort();
+export function show(row: HTMLDetailsElement, arriving = false) {
+  going?.abort();
+  const stop = going = new AbortController(), { signal } = stop;
+  for (const scroll of ["wheel", "touchmove"]) addEventListener(scroll, () => stop.abort(), { passive: true, signal });
+  const start = row.getBoundingClientRect().top, begun = performance.now(), jump = arriving || matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let aim: number | undefined;
+  const find = () => {
+    const [summary, more] = row.children as unknown as HTMLElement[], room = getComputedStyle(row);
+    const high = summary.offsetHeight + (row.open ? more.scrollHeight : 0), from = parseFloat(room.scrollMarginTop), to = innerHeight - parseFloat(room.scrollMarginBottom);
+    return Math.max(from, arriving ? (from + to - high) / 2 : Math.min(start, to - high));
   };
-  requestAnimationFrame(keep);
+  const step = () => {
+    // Another tab may have been opened meanwhile, and the row be gone with this one.
+    if (signal.aborted || !row.getClientRects().length) { stop.abort(); return; }
+    aim ??= find();
+    const past = performance.now() - begun, left = jump ? 0 : (1 - Math.min(1, past / GO)) ** 4;
+    const off = row.getBoundingClientRect().top - (aim + (start - aim) * left);
+    if (Math.abs(off) >= .5) scrollBy({ top: off, behavior: "instant" });
+    if (past < HOLD) requestAnimationFrame(step); else stop.abort();
+  };
+  // A press opens the row only once everybody has been told of it.
+  if (arriving) step(); else requestAnimationFrame(step);
+}
+
+/** An open row is shut by a press anywhere outside it, or by Escape, and the list is then as it was. */
+export function useAway(root: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const site = root.current;
+    if (!site) return;
+    const open = () => [...site.querySelectorAll<HTMLDetailsElement>("details[open]")];
+    const press = ({ target }: MouseEvent) => {
+      // Another row shuts this one by itself. And words picked out with the mouse can be let go of outside the row they are in.
+      if (!(target instanceof Element) || target.closest("details") || getSelection()?.isCollapsed === false) return;
+      const rows = open(), other = target.closest("a, button");
+      for (const row of rows) { row.open = false; if (!other && row.getClientRects().length) show(row); }
+      if (rows.length && !other) feel("tap");                       // a link or a button answers for itself
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      for (const row of open()) if (row.getClientRects().length) {
+        if (row.contains(document.activeElement)) row.querySelector("summary")?.focus({ preventScroll: true });
+        row.open = false; show(row);
+      }
+    };
+    site.addEventListener("click", press); addEventListener("keydown", key);
+    return () => { site.removeEventListener("click", press); removeEventListener("keydown", key); };
+  }, [root]);
 }
 
 /**
  * A list of rows that each open in place: the name and one line are always showing, the rest is a click away. They are
- * plain disclosure elements sharing a name, so opening one closes the last, and it all works before any script runs.
+ * plain disclosure elements sharing a name, so opening one closes the last, and it all works before any script runs. While
+ * one is open it stands out dark, and the others are greyed.
  * A row's id is `<list>-<entry>`, which is also its address: /#experience-tmobile opens that row.
  */
 export default function Ledger({ name, entries }: { name: string; entries: Entry[] }) {
   return <div className={l.ledger}>
     {entries.map((entry, order) => <details key={entry.id} id={`${name}-${entry.id}`} name={name} className={l.row} style={{ "--order": Math.min(order, 12) } as CSSProperties}>
-      <summary data-tap="row" onClick={hold}>
+      <summary data-tap="row" onClick={({ currentTarget }) => show(currentTarget.parentElement as HTMLDetailsElement)}>
         <b>{entry.title}</b>
         <span className={l.meta} data-won={entry.won || undefined}>{entry.meta}</span>
         <span className={l.line}>{entry.line}</span>

@@ -5,7 +5,7 @@ import s from "./portfolio.module.css";
 import { GeoLabel, PlacesMap } from "./DraftingDetails";
 import { Mute, Tick, useFeel } from "./Feel";
 import Glide from "./Glide";
-import Ledger, { EXPERIENCE, PROJECTS, type Entry } from "./Ledger";
+import Ledger, { EXPERIENCE, PROJECTS, show, useAway, type Entry } from "./Ledger";
 import Lit from "./Lit";
 import Portrait, { SHARE } from "./Portrait";
 import River from "./River";
@@ -73,6 +73,7 @@ export default function Portfolio() {
   const last = useRef<Tab | null>(null);
   const site = useRef<HTMLDivElement>(null);
   useFeel(site);
+  useAway(site);
 
   // A new tab starts at its top. A link to one row opens that row and brings it into view. A link to a place on the
   // first tab (the map, say) from another tab goes to that place.
@@ -81,7 +82,7 @@ export default function Portfolio() {
     last.current = tab;
     if (entry) {
       const row = document.getElementById(`${tab}-${entry}`);
-      if (row instanceof HTMLDetailsElement) { row.open = true; row.scrollIntoView({ block: "center", behavior: "instant" }); return; }
+      if (row instanceof HTMLDetailsElement) { row.open = true; show(row, true); return; }
     }
     if (!changed) return;
     const place = tab === "about" && address && address !== "identity" ? document.getElementById(address) : null;

@@ -139,8 +139,12 @@
 
 /* The journey: every move as a dotted arc. The leg being flown brightens, and a solid trace follows the plane along it. */
 .mapHeader { margin-bottom: 32px; }
-.mapHeader > div { margin-right: -15px; }
-@media (max-width: 620px) { .mapHeader { flex-direction: column; align-items: flex-start; } .mapHeader > div { margin: 0 0 0 -11px; } }
+.mapHeader > div { flex-shrink: 0; margin-right: -15px; }
+/* The views are on the right at every width. Where there is little room the words go on to a second line, and where not even that would do they have a line of their own. */
+.mapHeader { flex-wrap: wrap; justify-content: flex-end; }
+.mapCaption { flex: 1 1 104px; text-wrap: balance; }
+@media (max-width: 620px) { .mapHeader { gap: 10px 16px; } .mapHeader > div { margin-right: -11px; } }
+@media (max-width: 359px) { .mapHeader > div { margin-right: -7px; } }
 .routes { transition: opacity .5s ease .45s; }
 .placesMap:not([data-seen]) .routes, .routes[data-hidden] { opacity: 0; transition-delay: 0s; }
 .route { fill: none; stroke: var(--fox); stroke-width: .42; stroke-linecap: round; stroke-dasharray: .01 1.16; opacity: .36; transition: opacity .6s ease; }
@@ -192,8 +196,9 @@
 .count { min-width: 3ch; text-align: right; color: var(--map-ink); }
 @keyframes barIn { from { scale: 0 1; } }
 @media (max-width: 620px) {
-  .visitorsHead { flex-direction: row-reverse; margin: 0 0 0 -11px; }
+  .visitorsHead { margin-right: -11px; }
   .rankings { grid-template-columns: 1fr; gap: 18px; }
   .ranking li:nth-child(n + 6) { display: none; }
 }
+@media (max-width: 359px) { .visitorsHead { margin-right: -7px; } }
 @media (prefers-reduced-motion: reduce) { .mapPanel { transition: none; } .ranking li, .bar::after { animation: none; } }

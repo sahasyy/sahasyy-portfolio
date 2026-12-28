@@ -1,6 +1,6 @@
 /* Projects and Experience: a name and one line, with the award or the dates across from it. The rest opens in place. */
 /* The rows come up one after another as their tab is opened. */
-.row { border-bottom: 1px solid var(--line); animation: rise .5s var(--ease-out) calc(var(--order) * 28ms) backwards; }
+.row { scroll-margin: var(--bar) 0 28px; border-bottom: 1px solid var(--line); animation: rise .5s var(--ease-out) calc(var(--order) * 28ms) backwards; }
 /* What is inside opens like a drawer, and shuts like one. A browser that cannot do this yet opens it at once. */
 .row::details-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s var(--ease-out), content-visibility .42s allow-discrete; }
 .row[open]::details-content { grid-template-rows: 1fr; }
@@ -8,12 +8,20 @@
 .row summary::-webkit-details-marker { display: none; }
 .row b { font-weight: 560; color: var(--ink); transition: color .18s, translate .35s var(--ease-out); }
 .row summary:active b { translate: 4px 0; transition-duration: .18s, .08s; }
-.row:is([open], :hover) b { color: var(--blue); }
 .line { grid-column: 1 / -1; color: var(--muted); text-wrap: pretty; }
 .meta { white-space: nowrap; color: var(--muted); }
 .meta[data-won] { color: var(--fox-deep); }
-.row:not([open]) summary:hover .line, .row:not([open]) summary:hover .meta:not([data-won]) { color: var(--ink); }
 .line, .meta { transition: color .18s; }
+/* The open one is dark all through, and the others stand back until it is shut. */
+.row[open] :is(.line, .meta:not([data-won])) { color: var(--ink); }
+.row > * { transition: opacity .3s; }
+.ledger:has(> [open]) > .row:not([open]) > * { opacity: .36; }
+@media (hover: hover) {
+  .row:not([open]):hover b { color: var(--blue); }
+  .row:not([open]) summary:hover :is(.line, .meta:not([data-won])) { color: var(--ink); }
+  .ledger:has(> [open]) > .row:not([open]) > summary:hover { opacity: 1; }
+}
+.ledger > .row:not([open]) > summary:focus-visible { opacity: 1; }
 
 .more { min-height: 0; max-width: 36em; overflow: hidden; }
 .more::before { content: ""; display: block; height: 2px; }
