@@ -6,6 +6,7 @@ import { memo, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, typ
 import { DOT, GRID, landAt, landCells, project, unproject } from "./world-grid";
 import { Tick } from "./Feel";
 import Glide from "./Glide";
+import { soft, whole } from "./soft";
 import s from "./drafting.module.css";
 
 export type Code = "NAG" | "BOM" | "JYC" | "RDU" | "GAI" | "CHI" | "DFW";
@@ -992,10 +993,10 @@ export function PlacesMap() {
   };
   const across = ({ x, y }: { x: number; y: number }) => ({ "data-tap": "pick", "data-x": (x / GRID.cols).toFixed(4), "data-y": (y / GRID.rows).toFixed(4) });
 
-  const row = (city: Place, note: string, order: number) => <li key={`${view}-${city.code}`} style={{ "--row": `${order * 34}ms` } as CSSProperties}>
+  const row = (city: Place, note: string) => <li key={`${view}-${city.code}`}>
     <button type="button" aria-pressed={selected === city.code} data-here={city.code === heading || undefined} {...across(view === "journey" ? markerSpot(city.code) : spot(city.code))} onClick={(event) => { setSelected(city.code); spread(event); }}
       onPointerEnter={() => setPointing(city.code)} onPointerLeave={() => setPointing(null)} onFocus={() => setPointing(city.code)} onBlur={() => setPointing(null)}>
-      <span className={s.code}>{city.code}</span><span className={s.name}>{city.title}</span><i className={s.leader} aria-hidden="true" /><span className={s.placeNote}>{note}</span><Tick />
+      <span className={s.code}>{city.code}</span><span className={s.name} {...soft}>{city.title}</span><i className={s.leader} aria-hidden="true" /><span className={s.placeNote} {...soft}>{note}</span><Tick />
     </button>
   </li>;
   const ranked = (rows: { key: string; name: string; count: number }[], title: string) => {
@@ -1011,13 +1012,13 @@ export function PlacesMap() {
 
   return <div ref={root} className={s.placesMap} data-seen={seen || undefined} data-view={markers.view} data-unmeasured="">
     <div className={s.mapHeader}>
-      <h2 className={s.mapCaption} aria-live="polite">{caption}</h2>
-      <Glide role="group" aria-label="Map view">
+      <h2 className={s.mapCaption} aria-live="polite"><span key={caption} {...soft}>{caption}</span></h2>
+      <div {...whole}><Glide role="group" aria-label="Map view">
         {VIEWS.filter((item) => item.id !== "visitors" || presence.available).map((item) =>
           <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => choose(item.id)}>{item.label}<Tick /></button>)}
-      </Glide>
+      </Glide></div>
     </div>
-    <div ref={plate} className={s.mapPlate} data-tap="quiet" onClick={spread}>
+    <div {...whole}><div ref={plate} className={s.mapPlate} data-tap="quiet" onClick={spread}>
       <Tick />
       <svg viewBox={`0 0 ${GRID.cols} ${GRID.rows}`} role="img" aria-label={label}>
         <defs>{DETAILS.map((detail) => <clipPath key={detail.letter} id={`${clipId}-${detail.letter}`}><circle cx={detail.lens.x} cy={detail.lens.y} r={detail.lens.r} /></clipPath>)}</defs>
@@ -1063,10 +1064,11 @@ export function PlacesMap() {
           : <span key={`${markers.round}-${pin.key}`} className={s.marker} style={style} data-now="" data-leaving={markers.leaving || undefined} role="img" aria-label={pin.label}>{body}</span>;
       })}
     </div>
+    </div>
     <div ref={panel} className={s.mapPanel} style={{ height: panelHeight ?? undefined }}>
       <div>
-        {view === "places" && <ul className={s.register}>{HOMES.map(({ code, note }, order) => row(byCode(code), note, order))}</ul>}
-        {view === "journey" && <ul className={s.register}>{places.map((city, order) => row(city, city.note, order))}</ul>}
+        {view === "places" && <ul className={s.register}>{HOMES.map(({ code, note }) => row(byCode(code), note))}</ul>}
+        {view === "journey" && <ul className={s.register}>{places.map((city) => row(city, city.note))}</ul>}
         {view === "visitors" && <div className={s.visitors} data-loading={!tallies[range] || undefined}>
           <div className={s.visitorsHead}>
             {!tallies[range] && <ThinkingOrb state="searching" size={20} theme="light" aria-label="Counting visits" />}

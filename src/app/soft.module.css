@@ -1,0 +1,14 @@
+/*
+ * What comes in softly as it is scrolled to (soft.ts). Until then it is not seen: only where there is a script to bring it in,
+ * for someone who has not asked for less motion, and not on paper. If the script never comes, it is there after a while.
+ */
+.page [data-wave] { position: relative; }
+@media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
+  .page :is([data-wave="text"], [data-wave="whole"]):not([data-come]) { opacity: 0; }
+  .page:not([data-awake]) [data-wave]:not([data-come]) { animation: back 0s 8s forwards; }
+}
+@keyframes back { to { opacity: 1; } }
+/* The words themselves stay where they are, and are only not painted while they are on their way. */
+@media screen { .page [data-come="on"] { -webkit-text-fill-color: transparent; } }
+.sheet { position: absolute; max-width: none; pointer-events: none; }
+@media print { .sheet { display: none; } }

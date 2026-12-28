@@ -64,7 +64,9 @@
   --high: calc(var(--share) * min(880px, 100vw - 48px));
   --leading: calc((var(--high) - 20.8px - var(--gap) - .366 * var(--type)) / 6.5);
   --from: calc(var(--leading) / 2 - .366 * var(--type)); --to: 8px;
-  display: grid; grid-template-columns: 398px 1fr; padding: 72px 0 128px;
+  display: grid; grid-template-columns: 398px 1fr; align-content: start; padding: 72px 0 clamp(110px, 22svh, 220px);
+  /* The map has a window of its own below this one, and is come to by scrolling. On a very tall screen it does not go quite so far down. */
+  min-height: min(100svh - var(--bar), 1040px);
 }
 .words { display: flex; flex-direction: column; justify-content: space-between; gap: var(--gap); min-height: calc(var(--high) + var(--from) + var(--to)); }
 .face { position: relative; }
@@ -78,10 +80,8 @@
  * marks the header.
  */
 .panel { display: none; padding-top: 48px; }
-.panel:is(:target, :has(:target)) { display: block; }
-.site main:has(> .panel:target, > .panel :target) > .home { display: none; }
-.home { animation: arrive .4s var(--ease-out) backwards; }
-@keyframes arrive { from { opacity: 0; } }
+.panel:is(:target, :has(> div > :target)) { display: block; }
+.site main:has(> .panel:target, > .panel > div > :target) > .home { display: none; }   /* no deeper than a row, or every change to anything in the page would have all of it gone over again */
 
 /*
  * The canyon at the foot of the page, a good way below the rest, and at the bottom of the window when a tab is short.
@@ -116,7 +116,7 @@
   .navigation nav { margin-right: -11px; }
   .brand { font-size: 27px; }
   .last { display: none; }
-  .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 28px 0 80px; }
+  .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 28px; }
   .words { min-height: 0; }
   .face { grid-row: 1; width: calc(var(--share) * 100%); }
   .panel { padding-top: 20px; }
@@ -134,7 +134,6 @@
 }
 @media (max-width: 379px) { .brand { font-size: 23px; } }
 @media (max-width: 359px) { .navigation { gap: 8px; } .brand { font-size: 21px; } .navigation nav { margin-right: -7px; } }
-@media (prefers-reduced-motion: reduce) { .home { animation: none; } }
 @media print {
   .skipLink, .topbar nav { display: none; }
   .panel, .site main > .home { display: block !important; min-height: 0; }

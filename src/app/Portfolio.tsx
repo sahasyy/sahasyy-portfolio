@@ -9,6 +9,8 @@ import Ledger, { EXPERIENCE, PROJECTS, show, useAway, type Entry } from "./Ledge
 import Lit from "./Lit";
 import Portrait, { SHARE } from "./Portrait";
 import River from "./River";
+import { soft, whole } from "./soft";
+import f from "./soft.module.css";
 
 const email = "sahassharma19@gmail.com";
 const github = "https://github.com/sahasyy";
@@ -52,16 +54,16 @@ function About() {
   return <div className={s.home}>
     <section id="identity" className={`${s.container} ${s.identity}`} aria-labelledby="identity-title" style={{ "--share": SHARE } as CSSProperties}>
       <h1 id="identity-title" className={s.unseen}>Sahas Sharma</h1>
-      <div className={s.words}><p className={s.bio}>
+      <div className={s.words}><p className={s.bio} {...soft}>
         Hi, I&apos;m Sahas. I study computer science at UT Dallas and work on machine learning at {told("tmobile", "T-Mobile")} and {told("colossal", "Colossal Biosciences")}. I&apos;ve led {told("acm", "ACM Research")} and helped bring hackers together at {told("hackutd", "HackUTD")}. I was born in <GeoLabel place="NAG" />, grew up between <GeoLabel place="BOM" /> and the States, and now call <GeoLabel place="DFW" /> home.
       </p>
-      <p className={s.links}>
+      <p className={s.links} {...soft}>
         <a href={`mailto:${email}`}>Email<Tick /></a>
         <a href={github} target="_blank" rel="noopener noreferrer">GitHub<Tick /></a>
         <a href={linkedin} target="_blank" rel="noopener noreferrer">LinkedIn<Tick /></a>
         <Mute />
       </p></div>
-      <div className={s.face}><Portrait /></div>
+      <div className={s.face} {...whole}><Portrait /></div>
     </section>
     <section id="places" className={`${s.container} ${s.places}`} aria-label="Places"><PlacesMap /></section>
   </div>;
@@ -74,6 +76,7 @@ export default function Portfolio() {
   const site = useRef<HTMLDivElement>(null);
   useFeel(site);
   useAway(site);
+  useEffect(() => { site.current?.setAttribute("data-awake", ""); }, []);
 
   // A new tab starts at its top. A link to one row opens that row and brings it into view. A link to a place on the
   // first tab (the map, say) from another tab goes to that place.
@@ -89,7 +92,7 @@ export default function Portfolio() {
     if (place) place.scrollIntoView({ behavior: "instant" }); else window.scrollTo({ top: 0, behavior: "instant" });
   }, [tab, entry, address]);
 
-  return <div ref={site} className={s.site}>
+  return <div ref={site} className={`${s.site} ${f.page}`}>
     <a className={s.skipLink} href="#main">Skip to content</a>
     <div className={s.page}>
       <header className={s.topbar}>
