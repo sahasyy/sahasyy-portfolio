@@ -3,23 +3,32 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type RefObject } from "react";
 import g from "./glide.module.css";
 
-type Label = { text: string; x: number; y: number };
+/** A choice, where its words begin and where it ends. */
+type Label = { text: string; x: number; end: number };
 type Spot = { x: number; y: number; w: number; h: number };
 /** Where the two ends of the drop are, and how fast each is going, in pixels and pixels a second. */
 type Ends = { l: number; r: number; vl: number; vr: number };
-type Parts = Record<"drop" | "tail" | "shade" | "left" | "middle" | "right" | "from" | "to" | "row" | "near" | "far", HTMLElement>;
-type Pose = Record<keyof Parts, string>;
+/** Every piece that moves, by its name, and where each of them is. */
+type Parts = Record<string, HTMLElement>;
+type Pose = Record<string, string>;
 
 /** The end in front is on a tight spring and the one behind on a slack one, so that it stretches as it sets off: how tight, and how damped. */
 const FRONT = [25, .8], BACK = [15.5, .88], TAIL = [13, 1];
-/** How far the glass swells on the way, how much what is under it is magnified there, and how much thinner it gets for being stretched. */
-const SWELL = .13, LENS = .1, THIN = .2;
+/** How far the glass swells on the way, and how much thinner it gets for being stretched. */
+const SWELL = .13, THIN = .2;
+/**
+ * The glass is a lens. In its middle the words are this much larger, at rest and halfway there, and towards its two ends they
+ * are pressed together and bend down to the middle line, by as much of their height at the very end.
+ */
+const LENS = [1.1, 1.22], BEND = [.36, .5];
+/** An end bends what is under it from this far in, and its colors come apart there by up to this much, in pixels. */
+const BAND = 32, SPLIT = 1.4;
+/** It does so a slice at a time. Where each begins, as a part of the way in: they are finest where a word at rest begins and ends. */
+const SLICES = [0, .1, .2, .3, .38, .46, .55, .65, .78];
 /** Frames worked out for each second, and the steps each one is worked out in. */
 const RATE = 60, STEPS = 4;
 /** The middle reaches this far in under the two ends, so that no line shows where they meet. */
 const LAP = 3;
-/** What is seen through the glass stops this far inside its two ends. */
-const EDGE = 2;
 /** How far a finger moves before it is sliding and not pressing. One that only taps is never quite still. */
 const SLIDE = 12;
 /** The tail is drawn this long, and then drawn out or pushed in. */
@@ -27,12 +36,14 @@ const TAIL_LONG = 100;
 
 /**
  * A row of choices with one drop of liquid glass over the chosen one. Whichever child is marked aria-current or
- * aria-pressed="true" has it; when the mark moves, the drop runs after it, and what it passes over is seen through it, blue
- * and a little larger. The glass follows Apple's.
+ * aria-pressed="true" has it; when the mark moves, the drop runs after it, and what it passes over is seen through it, in the
+ * glass's own color and bent as a lens would. The glass follows Apple's.
  *
  * A phone has other things to do as a tab changes, so nothing here is worked out while the drop is moving. The whole run is
  * worked out as it sets off, and handed over as plain moves and stretches of a few pictures, which the graphics chip plays
  * by itself. That is why the drop comes in pieces: two round ends that only move, and a middle that is stretched between them.
+ * It is why the words are bent in slices too, each a narrow window on to a row of its own. A filter could do it in one, but it
+ * would be worked out anew for every frame, and Safari does not draw it.
  *
  * A finger, or a mouse held down, can also slide along the row and choose as it goes, each choice answered like a press.
  */
@@ -49,7 +60,7 @@ export default function Glide({ children, className = "", ...rest }: HTMLAttribu
       if (!on?.offsetWidth) { setSpot(null); return; }
       const next = { x: on.offsetLeft, y: on.offsetTop, w: on.offsetWidth, h: on.offsetHeight };
       setSpot((now) => now && now.x === next.x && now.y === next.y && now.w === next.w && now.h === next.h ? now : next);
-      const read = [...row.querySelectorAll<HTMLElement>("a, button")].map((choice) => ({ text: choice.textContent ?? "", x: choice.offsetLeft, y: choice.offsetTop }));
+      const read = [...row.querySelectorAll<HTMLElement>("a, button")].map((choice) => ({ text: choice.textContent ?? "", x: choice.offsetLeft + parseFloat(getComputedStyle(choice).paddingLeft), end: choice.offsetLeft + choice.offsetWidth }));
       setLabels((now) => JSON.stringify(now) === JSON.stringify(read) ? now : read);
     };
     // The first look comes from the observer itself, and again whenever a label changes width (a font arriving, a phone turning).
@@ -104,13 +115,15 @@ function Drop({ row, spot, labels }: { row: RefObject<HTMLDivElement | null>; sp
   const round = Math.ceil(h / 2);
   /** What was last set off, so that a drop sent on before it has landed goes from where it is, at the speed it has. */
   const run = useRef<{ path: Ends[]; first: Animation | null }>({ path: [], first: null });
-  const wide = Math.ceil(labels.reduce((most, label) => Math.max(most, label.x), 0) + 400);
+  const wide = Math.ceil(labels.reduce((most, label) => Math.max(most, label.end), 0) * LENS[0]);
+  /** How far in the ends bend things, which on the smallest of drops is less. */
+  const band = Math.min(BAND, Math.floor(w / 2) - 3);
 
   useLayoutEffect(() => {
     const parts = Object.fromEntries([...row.current?.querySelectorAll<HTMLElement>("[data-part]") ?? []].map((part) => [part.dataset.part, part])) as Parts;
     const { path, first } = run.current, last = path.at(-1), frame = first?.playState === "running" ? Number(first.currentTime) / 1000 * RATE : Infinity;
     const start = path[Math.min(path.length - 1, Math.round(frame))], end = { l: x, r: x + w, vl: 0, vr: 0 };
-    const pose = poser(w, round, wide), rest = pose(end), names = Object.keys(parts) as (keyof Parts)[];
+    const pose = poser(w, round, wide, band), rest = pose(end), names = Object.keys(parts);
     for (const name of names) parts[name].style.transform = rest[name];
     // The same choice, only measured again: it is there already, or on its way.
     if (!start || !last || Math.abs(last.l + last.r - end.l - end.r) < 1) { if (!first) run.current.path = [end]; return; }
@@ -120,7 +133,13 @@ function Drop({ row, spot, labels }: { row: RefObject<HTMLDivElement | null>; sp
     const { ends, poses } = journey(start, end, pose), options = { duration: (poses.length - 1) / RATE * 1000 };
     const plays = names.map((name) => parts[name].animate(poses.map((at) => ({ transform: at[name] })), options));
     run.current = { path: ends, first: plays[0] };
-  }, [row, x, w, h, round, wide]);
+  }, [row, x, w, h, round, wide, band]);
+
+  // The words are laid out as large as they are at rest, so that they are sharp there. They are not in the page's text, where a search would find them all.
+  const words = (name: string, split = 0) => <i data-part={name} className={g.row} style={{ width: wide, "--lens": LENS[0], "--split": `${split.toFixed(2)}px` } as CSSProperties}>
+    {labels.map((label) => <span key={label.text} data-text={label.text} style={{ left: label.x * LENS[0] }} />)}
+  </i>;
+  const slices = SLICES.map((at, i) => ({ at: at * band, wide: ((SLICES[i + 1] ?? 1) - at) * band + .5, split: SPLIT * (1 - at) ** 1.6 }));
 
   const place = { top: y, height: h, "--round": `${round}px`, "--lap": `${LAP}px`, "--wide": `${w}px` } as CSSProperties;
   return <>
@@ -133,39 +152,58 @@ function Drop({ row, spot, labels }: { row: RefObject<HTMLDivElement | null>; sp
       <i data-part="middle" className={g.middle}><i className={g.glass} /></i>
       <i data-part="left" className={g.left}><i className={g.glass} /></i>
       <i data-part="right" className={g.right}><i className={g.glass} /></i>
-      <i data-part="from" className={g.window} style={{ width: wide }}><i data-part="to" className={g.window} style={{ width: wide }}>
-        <i data-part="row" className={g.row}>{labels.map(({ text, x: at, y: down }) => <span key={text} style={{ left: at, top: down - y }}>{text}</span>)}</i>
-      </i></i>
-      <i data-part="near" className={`${g.left} ${g.rim}`}><i className={g.glass} /></i>
-      <i data-part="far" className={`${g.right} ${g.rim}`}><i className={g.glass} /></i>
+      <i data-part="from" className={g.window} style={{ width: wide }}><i data-part="to" className={g.window} style={{ width: wide }}>{words("row")}</i></i>
+      <i data-part="near" className={g.end}>
+        {slices.map((slice, i) => <i key={i} className={g.slice} style={{ left: slice.at, width: slice.wide }}>{words(`near${i}`, slice.split)}</i>)}
+        <i className={`${g.left} ${g.rim}`}><i className={g.glass} /></i>
+      </i>
+      <i data-part="far" className={g.end}>
+        {slices.map((slice, i) => <i key={i} className={g.slice} style={{ left: -slice.at - slice.wide, width: slice.wide }}>{words(`far${i}`, -slice.split)}</i>)}
+        <i className={`${g.right} ${g.rim}`}><i className={g.glass} /></i>
+      </i>
     </i>
   </>;
 }
 
 /**
  * Where every piece goes for the drop to reach from `l` to `r`. `tall` is how much taller it stands than at rest, `lens` how
- * much what is under it is magnified, and `tail` how far it trails behind, to the right if that is more than nothing.
+ * much what is under its middle is magnified, `bend` how much lower it is at the ends, and `tail` how far it trails behind, to
+ * the right if that is more than nothing.
  */
-function poser(w: number, round: number, wide: number) {
+function poser(w: number, round: number, wide: number, band: number) {
   const px = (value: number) => `${value.toFixed(2)}px`, middle = w - 2 * round + 2 * LAP;
-  return ({ l, r }: Ends, { tall = 1, lens = 1, tail = 0 } = {}): Pose => {
+  const stops = [...SLICES, 1].map((at) => at * band);
+  return ({ l, r }: Ends, { tall = 1, lens = LENS[0], bend = BEND[0], tail = 0 } = {}): Pose => {
     // The two ends never pass each other, however hard the drop is squeezed.
-    const right = Math.max(r, l + 2 * round), across = right - l, from = l + EDGE, to = right - EDGE - wide;
+    const right = Math.max(r, l + 2 * Math.max(round, band)), across = right - l, from = l + band - .5, to = right - band + .5 - wide;
+    // How far in from the end of the glass something really is that is seen this far in. At the end itself it is where it is
+    // seen, so that a word goes in under the glass without a break; in the middle it is spread out, and the room for that is
+    // made in between, ever closer to the end.
+    const spare = across / 2 * (1 - 1 / lens), source = (at: number) => band / lens + spare - (band - at) / lens - spare * ((band - at) / band) ** 3;
+    const slices: Pose = {};
+    for (let i = 0; i < SLICES.length; i++) {
+      const at = source(stops[i]), end = source(stops[i + 1]), narrow = (stops[i + 1] - stops[i]) / (end - at), low = lens * (1 - bend * (1 - (stops[i] + stops[i + 1]) / 2 / band) ** 2);
+      // Tilted by less than can be seen: letters that stand quite level are moved to whole pixels, each slice by its own bit.
+      const size = `scale(${(narrow / LENS[0]).toFixed(4)}, ${(low / LENS[0]).toFixed(4)}) skewY(.01deg)`;
+      slices[`near${i}`] = `translateX(${px(-(l + at) * narrow)}) ${size}`;
+      slices[`far${i}`] = `translateX(${px((at - right) * narrow + stops[i + 1] - stops[i] + .5)}) ${size}`;
+    }
     return {
+      ...slices,
       drop: `scaleY(${tall.toFixed(4)})`,
       tail: `translateX(${px(tail > 0 ? right - round : l + round)}) scaleX(${(tail ? (tail + Math.sign(tail) * round) / TAIL_LONG : .001).toFixed(4)})`,
       shade: `translateX(${px(l)}) scaleX(${(across / w).toFixed(4)})`,
       left: `translateX(${px(l)})`,
       middle: `translateX(${px(l + round - LAP)}) scaleX(${((across - 2 * round + 2 * LAP) / middle).toFixed(4)})`,
       right: `translateX(${px(right - round)})`,
-      // The rim of either end once more, over the words.
+      // The slices of either end, and its rim once more, over the words.
       near: `translateX(${px(l)})`,
-      far: `translateX(${px(right - round)})`,
-      // What shows through the glass is a second row of labels, cut off at one end by the first of these and at the other by the
+      far: `translateX(${px(right)})`,
+      // What shows through the middle is a second row of labels, cut off at one end by the first of these and at the other by the
       // second, and moved back by as much as those two have moved it. It is magnified from the middle of the drop.
       from: `translateX(${px(from)})`,
       to: `translateX(${px(to - from)})`,
-      row: `translateX(${px((l + right) / 2 * (1 - lens) - to)}) scale(${lens.toFixed(4)})`,
+      row: `translateX(${px((l + right) / 2 * (1 - lens) - to)}) scale(${(lens / LENS[0]).toFixed(4)})`,
     };
   };
 }
@@ -187,7 +225,7 @@ function journey(from: Ends, to: Ends, pose: ReturnType<typeof poser>) {
     const back = Math.max(0, (behind === "l" ? l - end : end - r) - 3);
     if (Math.max(Math.abs(l - to.l), Math.abs(r - to.r), back) < .12 && Math.max(Math.abs(vl), Math.abs(vr)) < 5) break;
     ends.push({ l, r, vl, vr });
-    poses.push(pose({ l, r, vl, vr }, { tall: 1 + SWELL * lift - THIN * Math.max(-.3, Math.min(.6, stretch)), lens: 1 + LENS * lift, tail: behind === "r" ? back : -back }));
+    poses.push(pose({ l, r, vl, vr }, { tall: 1 + SWELL * lift - THIN * Math.max(-.3, Math.min(.6, stretch)), lens: LENS[0] + (LENS[1] - LENS[0]) * lift, bend: BEND[0] + (BEND[1] - BEND[0]) * lift, tail: behind === "r" ? back : -back }));
   }
   ends.push(to); poses.push(pose(to));
   return { ends, poses };

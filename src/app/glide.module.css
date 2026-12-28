@@ -1,5 +1,5 @@
-.glide { position: relative; isolation: isolate; display: flex; align-items: center; width: max-content; max-width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; --light: -30deg; }
-.glide :is(a, button), .row { font: 500 16px/1.25 var(--font-sans), sans-serif; }
+.glide { position: relative; isolation: isolate; display: flex; align-items: center; width: max-content; max-width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; --light: -30deg; --size: 16px; }
+.glide :is(a, button), .row { font: 500 var(--size)/1.25 var(--font-sans), sans-serif; }
 .glide :is(a, button) {
   position: relative; padding: 9px 15px; border: 0; border-radius: 999px; background: none;
   white-space: nowrap; color: var(--muted); transition: color .18s, scale .35s cubic-bezier(.3, 1.6, .5, 1);
@@ -9,15 +9,17 @@
 /* Until the glass is there, the chosen one is only blue. After that the blue is in the glass. */
 .glide:not([data-glass]) :is([aria-current], [aria-pressed="true"]) { color: var(--blue); }
 .glide :focus-visible { outline-offset: 1px; }
-.row span { position: absolute; padding: 9px 15px; }
+.row { font-size: calc(var(--size) * var(--lens)); }
+.row span { position: absolute; top: 0; height: 100%; display: flex; align-items: center; }
+.row span::before { content: attr(data-text); }
 /*
  * A finger needs more to land on than the words: what can be pressed goes on a little above and below them. And it stays that
  * large while the words are pressed small, or a press near an end would let go outside it, and count for nothing.
  */
 .glide :is(a, button)::after, .glide :is(a, button) > label { content: ""; position: absolute; inset: -8px 0; }
 .glide :is(a, button):active::after, .glide :is(a, button):active > label { scale: 1.064; }
-@media (max-width: 620px) { .glide :is(a, button), .row span { padding: 8px 11px; } .glide :is(a, button), .row { font-size: 15px; } }
-@media (max-width: 359px) { .glide :is(a, button), .row span { padding: 8px 7px; } }
+@media (max-width: 620px) { .glide { --size: 15px; } .glide :is(a, button) { padding: 8px 11px; } }
+@media (max-width: 359px) { .glide :is(a, button) { padding: 8px 7px; } }
 
 /*
  * The drop (Glide.tsx). All its pieces stand at the left of the row, and from there are only ever moved and stretched. The
@@ -29,9 +31,14 @@
 .middle { width: calc(var(--wide) - 2 * var(--round) + 2 * var(--lap)); }
 .middle .glass { left: calc(var(--lap) - var(--round)); }
 .right .glass { left: calc(var(--round) - var(--wide)); }
+.end { width: 0; }
+.end > * { position: absolute; top: 0; height: 100%; }
+.end > .left { left: 0; }
+.end > .right { left: calc(-1 * var(--round)); }
+.slice { overflow: hidden; }
 /* A word that the drop runs on to, or off, is lost in the thick of its edge, and not cut off there. */
-.rim { mask: linear-gradient(to right, #000 2px, #0000 9px); }
-.right.rim { mask: linear-gradient(to left, #000 2px, #0000 9px); }
+.rim { mask: linear-gradient(to right, #000 1px, #0000 5px); }
+.right.rim { mask: linear-gradient(to left, #000 1px, #0000 5px); }
 .shade { width: var(--wide); border-radius: 999px; box-shadow: var(--below); }
 /* What it draws after it runs under the words. It is lit along its two edges, like the glass it comes out of. */
 .tail { z-index: -1; width: 100px; max-width: none; pointer-events: none; }
@@ -39,6 +46,8 @@
 .tail stop:is(:first-child, :last-child) { stop-color: rgb(var(--edge)); stop-opacity: .5; }
 .window { overflow: hidden; }
 .row { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 50%; will-change: transform; white-space: nowrap; font-style: normal; color: var(--word); }
+/* Towards the ends its colors come apart, the cool one on the side of the middle and the warm one on the side of the rim. */
+.slice .row { will-change: auto; text-shadow: var(--split) 0 var(--cool), calc(-1 * var(--split)) 0 var(--warm); }
 
 /*
  * The glass itself. Glass is clear, and what is seen of it is light: caught along the rim on the side it comes from and again
@@ -46,7 +55,7 @@
  * where it comes out again on to the page. The two highlights are split a little into their colors, blue and orange.
  */
 .glide {
-  --word: var(--blue);
+  --word: var(--blue); --cool: rgb(70 160 255 / .75); --warm: rgb(255 122 60 / .75);
   --top: #e8ecff; --middle: #fdfdff; --foot: #e7ebff; --sheen: #fff; --pool: rgb(102 118 255 / .44);
   --edge: 72 88 242; --thick: .34; --crescent: 255 255 255; --near: 1; --far: .95; --gather: .44;
   --rim: rgb(82 106 252 / .9) 4%, rgb(94 112 248 / .46) 30%, rgb(94 112 248 / .26) 54%, rgb(255 152 86 / .58) 78%, rgb(84 96 240 / .85) 96%;
@@ -54,7 +63,7 @@
 }
 @media screen and (prefers-color-scheme: dark) {
   .glide {
-    --word: #dbe0ff;
+    --word: #dbe0ff; --cool: rgb(88 132 255 / .95); --warm: rgb(255 138 72 / .9);
     --top: #272a40; --middle: #131523; --foot: #191b31; --sheen: rgb(222 229 255 / .15); --pool: rgb(128 142 255 / .46);
     --edge: 164 176 255; --thick: .3; --crescent: 226 232 255; --near: .5; --far: .34; --gather: .46;
     --rim: rgb(255 255 255 / .95) 4%, rgb(186 204 255 / .62) 28%, rgb(160 172 255 / .2) 54%, rgb(255 196 150 / .46) 78%, rgb(255 246 238 / .85) 96%;
