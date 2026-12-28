@@ -10,3 +10,4 @@
 .mute svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .mute:hover { color: var(--blue); }
 .mute:active { scale: .88; }
+.mute:active::after, .mute:active .tick { scale: 1.136; }

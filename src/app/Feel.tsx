@@ -34,7 +34,10 @@ export function useFeel(root: RefObject<HTMLElement | null>) {
 
 const never = () => () => {};
 const hasSwitch = () => "switch" in HTMLInputElement.prototype && !("vibrate" in navigator);
-const isIPhone = () => hasSwitch() && matchMedia("(pointer: coarse)").matches;
+/** Only an iPhone. An iPad has the switch and nothing to tick with, so there every link is left as it is. */
+const isIPhone = () => hasSwitch() && /iPhone|iPod/.test(navigator.userAgent);
+/** An iPad says it is a Mac, but a Mac has no touch. */
+const isMac = () => hasSwitch() && !navigator.maxTouchPoints;
 /** The switch has been flipped, and felt: now the press goes to what the finger meant, at the place it landed. */
 const passOn = (event: Press<HTMLInputElement>) => {
   event.stopPropagation();
@@ -61,11 +64,13 @@ export function Tick() {
  * throws it from one side of the finger to the other. The tick comes with the finger's next movement, and a finger that is
  * holding on to a phone is never quite still. A touch that is only a tap is felt once, as anywhere.
  *
- * A Mac's trackpad ticks in the same way in Safari while it is held down. With `mac` it does there too, which is only for
- * places where nothing under it has to be pointed at.
+ * Only for places where nothing under it has to be pointed at. A tap on a switch is reported as one on its middle, wherever
+ * the finger was, and the page cannot be scrolled from it. What is to be pressed has a Tick.
+ *
+ * A Mac's trackpad ticks in the same way in Safari while it is held down.
  */
-export function Skin({ ref, mac = false, ...rest }: InputHTMLAttributes<HTMLInputElement> & { ref: RefObject<HTMLInputElement | null>; mac?: boolean }) {
-  const wanted = useSyncExternalStore(never, mac ? hasSwitch : isIPhone, () => false);
+export function Skin({ ref, ...rest }: InputHTMLAttributes<HTMLInputElement> & { ref: RefObject<HTMLInputElement | null> }) {
+  const wanted = useSyncExternalStore(never, () => isIPhone() || isMac(), () => false);
   useEffect(() => {
     const skin = ref.current;
     if (!skin) return;

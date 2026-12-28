@@ -47,6 +47,7 @@
 .site main::before { content: ""; position: sticky; z-index: 49; top: 0; display: block; height: calc(var(--bar) + 20px); margin: calc(-1 * var(--bar)) calc((100% - var(--column)) / 2 - 24px) -20px; background: var(--paper); mask: linear-gradient(#000 calc(100% - 28px), transparent), linear-gradient(90deg, transparent, #000 24px calc(100% - 24px), transparent); mask-composite: intersect; pointer-events: none; }
 .navigation { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--bar); }
 .navigation nav { margin-right: -15px; }
+.brand::after, .brand > label { content: ""; position: absolute; inset: -8px 0; }
 .brand { position: relative; font: 400 31px/1.2 var(--font-dot), monospace; white-space: nowrap; }
 
 /*
@@ -103,6 +104,9 @@
 .links { display: flex; gap: 24px; }
 .links a { position: relative; color: var(--muted); transition: color .18s, scale .3s var(--ease-out); }
 .links a:active { scale: .95; transition-duration: .18s, .08s; }
+/* More to land on than the words, and no less of it while they are pressed small. */
+.links a::after, .links a > label { content: ""; position: absolute; inset: -8px -11px; }
+.links a:active::after, .links a:active > label { scale: 1.053; }
 .links a:hover { color: var(--blue); }
 
 @media (max-width: 860px) { .identity { --type: 19px; --gap: 28px; grid-template-columns: 372px 1fr; } }
@@ -118,6 +122,15 @@
   .panel { padding-top: 20px; }
   .foot { padding-top: 102px; }
   .air { max-height: 204px; }
+}
+/*
+ * In a very low window, such as a phone held sideways, the canyon's walls stand up behind the header, and it cannot be read on
+ * them. There the header belongs to the words and leaves with the last of them. Anywhere else this box is not there at all.
+ */
+.page { display: contents; }
+@media (max-height: 640px) {
+  .page { display: flex; flex-direction: column; }
+  .foot { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100lvh; }   /* enough of it to see the header off */
 }
 @media (max-width: 379px) { .brand { font-size: 23px; } }
 @media (max-width: 359px) { .navigation { gap: 8px; } .brand { font-size: 21px; } .navigation nav { margin-right: -7px; } }

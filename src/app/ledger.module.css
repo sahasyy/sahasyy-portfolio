@@ -24,6 +24,7 @@
 .row[open] .more { animation: open .35s var(--ease-out) both; }
 .links { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .links a { position: relative; text-decoration: underline; text-decoration-color: var(--blue); text-decoration-thickness: 1px; text-underline-offset: .22em; }
+.links a::after, .links a > label { content: ""; position: absolute; inset: -6px -11px; }   /* room for a thumb */
 .links a:hover { color: var(--blue); }
 @keyframes open { from { opacity: 0; translate: 0 -4px; } }
 @keyframes rise { from { opacity: 0; translate: 0 8px; } }

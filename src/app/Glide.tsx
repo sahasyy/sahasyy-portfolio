@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type RefObject } from "react";
-import { Skin, drum } from "./Feel";
 import g from "./glide.module.css";
 
 type Label = { text: string; x: number; y: number };
@@ -21,8 +20,8 @@ const RATE = 60, STEPS = 4;
 const LAP = 3;
 /** What is seen through the glass stops this far inside its two ends. */
 const EDGE = 2;
-/** How far a finger moves before it is sliding and not pressing. */
-const SLIDE = 6;
+/** How far a finger moves before it is sliding and not pressing. One that only taps is never quite still. */
+const SLIDE = 12;
 /** The tail is drawn this long, and then drawn out or pushed in. */
 const TAIL_LONG = 100;
 
@@ -35,10 +34,10 @@ const TAIL_LONG = 100;
  * worked out as it sets off, and handed over as plain moves and stretches of a few pictures, which the graphics chip plays
  * by itself. That is why the drop comes in pieces: two round ends that only move, and a middle that is stretched between them.
  *
- * A finger, or a mouse held down, can also slide along the row and choose as it goes, each choice felt like a press.
+ * A finger, or a mouse held down, can also slide along the row and choose as it goes, each choice answered like a press.
  */
 export default function Glide({ children, className = "", ...rest }: HTMLAttributes<HTMLDivElement>) {
-  const root = useRef<HTMLDivElement>(null), skin = useRef<HTMLInputElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const [spot, setSpot] = useState<Spot | null>(null);
   const [labels, setLabels] = useState<Label[]>([]);
 
@@ -79,24 +78,22 @@ export default function Glide({ children, className = "", ...rest }: HTMLAttribu
       const next = under(clientX);
       if (!next || next === on) return;
       on = next; slid = true;
-      if (skin.current) drum(skin.current, 0);                     // anything else that can be felt is answered as a press
       next.click();
     };
     const up = ({ pointerId }: PointerEvent) => { if (pointerId === finger) finger = -1; };
-    // On an iPhone the switch over the row has been pressed, and felt: the press goes on to the choice under it.
-    const press = (event: MouseEvent) => { if (event.target !== skin.current) return; event.stopPropagation(); if (!slid) under(event.clientX)?.click(); };
+    // A short slide can still end as a press on the choice it set out from, which would take it all back.
+    const press = (event: MouseEvent) => { if (slid && event.isTrusted && event.detail && row.contains(event.target as Node)) { slid = false; event.preventDefault(); event.stopPropagation(); } };
     const still = (event: Event) => event.preventDefault();          // a link would be picked up and dragged away
-    row.addEventListener("pointerdown", down); row.addEventListener("click", press); row.addEventListener("dragstart", still);
-    addEventListener("pointermove", move, { passive: true }); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+    row.addEventListener("pointerdown", down); row.addEventListener("dragstart", still);
+    addEventListener("click", press, true); addEventListener("pointermove", move, { passive: true }); addEventListener("pointerup", up); addEventListener("pointercancel", up);
     return () => {
-      row.removeEventListener("pointerdown", down); row.removeEventListener("click", press); row.removeEventListener("dragstart", still);
-      removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+      row.removeEventListener("pointerdown", down); row.removeEventListener("dragstart", still);
+      removeEventListener("click", press, true); removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
     };
   }, []);
 
   return <div ref={root} className={`${g.glide} ${className}`} data-glass={spot ? "" : undefined} {...rest}>
     {children}
-    <i className={g.hold}><Skin ref={skin} data-tap="quiet" /></i>
     {spot && <Drop row={root} spot={spot} labels={labels} />}
   </div>;
 }

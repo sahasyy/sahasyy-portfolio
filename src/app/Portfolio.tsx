@@ -90,21 +90,23 @@ export default function Portfolio() {
 
   return <div ref={site} className={s.site}>
     <a className={s.skipLink} href="#main">Skip to content</a>
-    <header className={s.topbar}>
-      <div className={`${s.container} ${s.navigation}`}>
-        <a href="#identity" className={s.brand} data-tap="pick" aria-label="Sahas Sharma, back to the start"><Lit>Sahas<span className={s.last}> Sharma</span></Lit><Tick /></a>
-        <nav aria-label="Main">
-          <Glide>{TABS.map((item) => <a key={item.id} href={item.href} aria-current={item.id === tab ? "page" : undefined}>{item.label}</a>)}</Glide>
-        </nav>
-      </div>
-    </header>
-    <main id="main">
-      <About />
-      {LISTS.map((list) => <section key={list.id} id={list.id} className={`${s.container} ${s.panel}`} aria-labelledby={`${list.id}-heading`}>
-        <h2 id={`${list.id}-heading`} className={s.unseen}>{list.title}</h2>
-        <Ledger name={list.id} entries={list.entries} />
-      </section>)}
-    </main>
+    <div className={s.page}>
+      <header className={s.topbar}>
+        <div className={`${s.container} ${s.navigation}`}>
+          <a href="#identity" className={s.brand} data-tap="pick" aria-label="Sahas Sharma, back to the start"><Lit>Sahas<span className={s.last}> Sharma</span></Lit><Tick /></a>
+          <nav aria-label="Main">
+            <Glide>{TABS.map((item) => <a key={item.id} href={item.href} aria-current={item.id === tab ? "page" : undefined}>{item.label}<Tick /></a>)}</Glide>
+          </nav>
+        </div>
+      </header>
+      <main id="main">
+        <About />
+        {LISTS.map((list) => <section key={list.id} id={list.id} className={`${s.container} ${s.panel}`} aria-labelledby={`${list.id}-heading`}>
+          <h2 id={`${list.id}-heading`} className={s.unseen}>{list.title}</h2>
+          <Ledger name={list.id} entries={list.entries} />
+        </section>)}
+      </main>
+    </div>
     <River />
   </div>;
 }

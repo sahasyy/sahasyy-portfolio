@@ -27,6 +27,7 @@ const JOURNEY: Code[] = ["NAG", "BOM", "JYC", "BOM", "RDU", "BOM", "GAI", "CHI",
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
 const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canHover = () => matchMedia("(hover: hover)").matches;
 /** Stable pseudo-random in [0, 1): the same print always gets the same jitter, on the server and the client. */
 const seeded = (index: number, salt: number) => {
   const value = Math.sin(index * 127.1 + salt * 311.7) * 43758.5453;
@@ -83,10 +84,11 @@ export function GeoLabel({ place, placement = "above" }: { place: Code; placemen
   const label = useRef<HTMLSpanElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const job = useRef({ frame: 0, clear: 0, tones: null as Float32Array | null });
+  const shut = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     const current = job.current;
-    return () => { cancelAnimationFrame(current.frame); window.clearTimeout(current.clear); };
+    return () => { shut.current?.(); cancelAnimationFrame(current.frame); window.clearTimeout(current.clear); };
   }, []);
 
   /** Prints the photo (or the locator) into the card as white 1px dots: ordered (Bayer) dither, revealed along a diagonal. */
@@ -127,17 +129,17 @@ export function GeoLabel({ place, placement = "above" }: { place: Code; placemen
 
   /** Near a screen edge the card slides inwards to stay whole; its pencil tick stays on the word. */
   const fit = () => {
-    const card = label.current?.querySelector<HTMLElement>(`.${s.geoCard}`);
-    if (!card) return;
-    card.style.setProperty("--nudge", "0px");
-    const box = card.getBoundingClientRect(), width = document.documentElement.clientWidth, margin = 8;
-    const nudge = box.left < margin ? margin - box.left : box.right > width - margin ? width - margin - box.right : 0;
+    const node = label.current, card = node?.querySelector<HTMLElement>(`.${s.geoCard}`);
+    if (!node || !card) return;
+    // Worked out from the word: the card itself may still be on its way to where it was moved the last time.
+    const word = node.getBoundingClientRect(), half = card.offsetWidth / 2, middle = word.left + word.width / 2, width = document.documentElement.clientWidth, margin = 8;
+    const nudge = Math.max(margin - (middle - half), Math.min(0, width - margin - (middle + half)));
     card.style.setProperty("--nudge", `${Math.round(nudge)}px`);
   };
 
   const unprint = () => {
     const node = label.current;
-    if (!node || node.matches(":hover") || node.matches(":focus-visible")) return;
+    if (!node || node.matches("[data-open], :focus-visible") || (canHover() && node.matches(":hover"))) return;
     cancelAnimationFrame(job.current.frame);
     // Wait out the card's fade so the photo underneath never flashes through.
     job.current.clear = window.setTimeout(() => {
@@ -148,8 +150,19 @@ export function GeoLabel({ place, placement = "above" }: { place: Code; placemen
     }, 160);
   };
 
-  return <span ref={label} className={s.geo} data-placement={placement} data-tap="quiet" tabIndex={0} aria-describedby={id}
-    onPointerEnter={() => { fit(); print(); }} onPointerLeave={(event) => { if (event.pointerType !== "touch") unprint(); }}
+  /** With a finger there is no pointing at a word without pressing it: a press opens its card, and the next one, there or anywhere else, shuts it. */
+  const press = () => {
+    const node = label.current;
+    if (!node || canHover()) return;
+    if (node.hasAttribute("data-open")) { shut.current?.(); return; }
+    const away = ({ target }: PointerEvent) => { if (!node.contains(target as Node)) shut.current?.(); };
+    shut.current = () => { shut.current = null; removeEventListener("pointerdown", away, true); delete node.dataset.open; unprint(); };
+    node.dataset.open = ""; fit(); print();
+    addEventListener("pointerdown", away, true);
+  };
+
+  return <span ref={label} className={s.geo} data-placement={placement} data-tap="quiet" tabIndex={0} aria-describedby={id} onClick={press}
+    onPointerEnter={(event) => { if (event.pointerType !== "touch") { fit(); print(); } }} onPointerLeave={(event) => { if (event.pointerType !== "touch") unprint(); }}
     onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) { fit(); print(); } }} onBlur={unprint}>
     {city.title}
     <span className={s.geoCard} role="tooltip" id={id}>
@@ -1001,7 +1014,7 @@ export function PlacesMap() {
       <h2 className={s.mapCaption} aria-live="polite">{caption}</h2>
       <Glide role="group" aria-label="Map view">
         {VIEWS.filter((item) => item.id !== "visitors" || presence.available).map((item) =>
-          <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => choose(item.id)}>{item.label}</button>)}
+          <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => choose(item.id)}>{item.label}<Tick /></button>)}
       </Glide>
     </div>
     <div ref={plate} className={s.mapPlate} data-tap="quiet" onClick={spread}>
@@ -1058,8 +1071,8 @@ export function PlacesMap() {
           <div className={s.visitorsHead}>
             {!tallies[range] && <ThinkingOrb state="searching" size={20} theme="light" aria-label="Counting visits" />}
             <Glide role="group" aria-label="Time range">
-              <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}>All time</button>
-              <button type="button" aria-pressed={range === "day"} onClick={() => setRange("day")}>24 h</button>
+              <button type="button" aria-pressed={range === "all"} onClick={() => setRange("all")}>All time<Tick /></button>
+              <button type="button" aria-pressed={range === "day"} onClick={() => setRange("day")}>24 h<Tick /></button>
             </Glide>
           </div>
           {tally && (tally.total > 0

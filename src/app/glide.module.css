@@ -10,9 +10,12 @@
 .glide:not([data-glass]) :is([aria-current], [aria-pressed="true"]) { color: var(--blue); }
 .glide :focus-visible { outline-offset: 1px; }
 .row span { position: absolute; padding: 9px 15px; }
-/* Where an iPhone's finger lands. The switch in it is thrown about, and must not make the page any wider. */
-.hold { position: absolute; z-index: 2; inset: 0; overflow: hidden; pointer-events: none; }
-.hold > * { pointer-events: auto; }
+/*
+ * A finger needs more to land on than the words: what can be pressed goes on a little above and below them. And it stays that
+ * large while the words are pressed small, or a press near an end would let go outside it, and count for nothing.
+ */
+.glide :is(a, button)::after, .glide :is(a, button) > label { content: ""; position: absolute; inset: -8px 0; }
+.glide :is(a, button):active::after, .glide :is(a, button):active > label { scale: 1.064; }
 @media (max-width: 620px) { .glide :is(a, button), .row span { padding: 8px 11px; } .glide :is(a, button), .row { font-size: 15px; } }
 @media (max-width: 359px) { .glide :is(a, button), .row span { padding: 8px 7px; } }
 
