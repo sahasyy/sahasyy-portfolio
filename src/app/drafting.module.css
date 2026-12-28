@@ -144,6 +144,8 @@
 .mapHeader { flex-wrap: wrap; justify-content: flex-end; }
 .mapCaption { flex: 1 1 104px; text-wrap: balance; }
 @media (max-width: 620px) { .mapHeader { gap: 10px 16px; } .mapHeader > div { margin-right: -11px; } }
+/* On a phone some of the headings take two lines and some one. The room is always for two, or the map would hop from view to view. */
+@media (max-width: 459px) { .mapHeader { min-height: calc(2 * 1.4 * 18px); } }
 @media (max-width: 359px) { .mapHeader > div { margin-right: -7px; } }
 .routes { transition: opacity .5s ease .45s; }
 .placesMap:not([data-seen]) .routes, .routes[data-hidden] { opacity: 0; transition-delay: 0s; }
