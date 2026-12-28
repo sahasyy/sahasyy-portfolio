@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type RefObject } from "react";
 import g from "./glide.module.css";
 
 type Label = { text: string; x: number; y: number };
 type Spot = { x: number; y: number; w: number; h: number };
 /** Where the two ends of the drop are, and how fast each is going, in pixels and pixels a second. */
 type Ends = { l: number; r: number; vl: number; vr: number };
-type Parts = Record<"drop" | "tail" | "shade" | "left" | "middle" | "right" | "from" | "to" | "row", HTMLElement>;
+type Parts = Record<"drop" | "tail" | "shade" | "left" | "middle" | "right" | "from" | "to" | "row" | "near" | "far", HTMLElement>;
 type Pose = Record<keyof Parts, string>;
 
 /** The end in front is on a tight spring and the one behind on a slack one, so that it stretches as it sets off: how tight, and how damped. */
@@ -99,7 +99,7 @@ export default function Glide({ children, className = "", ...rest }: HTMLAttribu
 }
 
 function Drop({ row, spot, labels }: { row: RefObject<HTMLDivElement | null>; spot: Spot; labels: Label[] }) {
-  const { x, y, w, h } = spot;
+  const { x, y, w, h } = spot, lit = useId();
   /** How much of the glass each end is: all of its curve, in whole pixels. */
   const round = Math.ceil(h / 2);
   /** What was last set off, so that a drop sent on before it has landed goes from where it is, at the speed it has. */
@@ -124,7 +124,10 @@ function Drop({ row, spot, labels }: { row: RefObject<HTMLDivElement | null>; sp
 
   const place = { top: y, height: h, "--round": `${round}px`, "--lap": `${LAP}px`, "--wide": `${w}px` } as CSSProperties;
   return <>
-    <svg data-part="tail" className={g.tail} style={place} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 7C34 10 40 34 72 38C84 39 91 41 94 44Q99 50 94 56C91 59 84 61 72 62C40 66 34 90 0 93Z" /></svg>
+    <svg data-part="tail" className={g.tail} style={place} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <linearGradient id={lit} x2="0" y2="1"><stop /><stop offset=".22" /><stop offset=".78" /><stop offset="1" /></linearGradient>
+      <path fill={`url(#${lit})`} d="M0 7C34 10 40 34 72 38C84 39 91 41 94 44Q99 50 94 56C91 59 84 61 72 62C40 66 34 90 0 93Z" />
+    </svg>
     <i data-part="drop" className={g.drop} style={place} aria-hidden="true">
       <i data-part="shade" className={g.shade} />
       <i data-part="middle" className={g.middle}><i className={g.glass} /></i>
@@ -133,6 +136,8 @@ function Drop({ row, spot, labels }: { row: RefObject<HTMLDivElement | null>; sp
       <i data-part="from" className={g.window} style={{ width: wide }}><i data-part="to" className={g.window} style={{ width: wide }}>
         <i data-part="row" className={g.row}>{labels.map(({ text, x: at, y: down }) => <span key={text} style={{ left: at, top: down - y }}>{text}</span>)}</i>
       </i></i>
+      <i data-part="near" className={`${g.left} ${g.rim}`}><i className={g.glass} /></i>
+      <i data-part="far" className={`${g.right} ${g.rim}`}><i className={g.glass} /></i>
     </i>
   </>;
 }
@@ -153,6 +158,9 @@ function poser(w: number, round: number, wide: number) {
       left: `translateX(${px(l)})`,
       middle: `translateX(${px(l + round - LAP)}) scaleX(${((across - 2 * round + 2 * LAP) / middle).toFixed(4)})`,
       right: `translateX(${px(right - round)})`,
+      // The rim of either end once more, over the words.
+      near: `translateX(${px(l)})`,
+      far: `translateX(${px(right - round)})`,
       // What shows through the glass is a second row of labels, cut off at one end by the first of these and at the other by the
       // second, and moved back by as much as those two have moved it. It is magnified from the middle of the drop.
       from: `translateX(${px(from)})`,
