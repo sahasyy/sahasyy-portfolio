@@ -31,11 +31,11 @@ export default function Lit({ children }: { children: ReactNode }) {
     if (!box) return;
     const canvas = document.createElement("canvas"), shader = createShader(canvas, INK);
     if (!shader) return;                                           // the still colours in the styles stand in
-    const still = matchMedia("(prefers-reduced-motion: reduce)");
+    const still = matchMedia("(prefers-reduced-motion: reduce)"), night = matchMedia("(prefers-color-scheme: dark)");
     let frame = 0, last = 0, seen = true, time = START, push = 0, pace = 1;
     shader.set("u_seed", SEED); shader.set("u_way", WAY); shader.set("u_near", NEAR); shader.set("u_deep", DEEP);
 
-    const draw = () => { shader.set("u_time", time); shader.draw(); };
+    const draw = () => { shader.set("u_time", time); shader.set("u_bright", night.matches ? 1 : 0); shader.draw(); };
     const tick = (now: number) => {
       frame = requestAnimationFrame(tick);
       if (now - last < FRAME - 4 || document.documentElement.hasAttribute("data-opening")) return;
@@ -56,9 +56,9 @@ export default function Lit({ children }: { children: ReactNode }) {
     const pressed = () => { push = RUSH; };                        // it runs on for a moment, and settles
 
     box.append(canvas); box.parentElement?.addEventListener("click", pressed); sizes.observe(box); sight.observe(box);
-    canvas.addEventListener("webglcontextlost", lost); still.addEventListener("change", run);
+    canvas.addEventListener("webglcontextlost", lost); still.addEventListener("change", run); night.addEventListener("change", run);
     return () => {
-      cancelAnimationFrame(frame); box.parentElement?.removeEventListener("click", pressed); sizes.disconnect(); sight.disconnect(); still.removeEventListener("change", run);
+      cancelAnimationFrame(frame); box.parentElement?.removeEventListener("click", pressed); sizes.disconnect(); sight.disconnect(); still.removeEventListener("change", run); night.removeEventListener("change", run);
       canvas.removeEventListener("webglcontextlost", lost); shader.dispose(); canvas.remove();
     };
   }, []);

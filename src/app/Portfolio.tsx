@@ -9,7 +9,7 @@ import Ledger, { EXPERIENCE, PROJECTS, show, useAway, type Entry } from "./Ledge
 import Lit from "./Lit";
 import Portrait, { SHARE } from "./Portrait";
 import River from "./River";
-import { soft, whole } from "./soft";
+import { after, soft } from "./soft";
 import f from "./soft.module.css";
 
 const email = "sahassharma19@gmail.com";
@@ -57,15 +57,15 @@ function About() {
       <div className={s.words}><p className={s.bio} {...soft}>
         Hi, I&apos;m Sahas. I study computer science at UT Dallas and work on machine learning at {told("tmobile", "T-Mobile")} and {told("colossal", "Colossal Biosciences")}. I&apos;ve led {told("acm", "ACM Research")} and helped bring hackers together at {told("hackutd", "HackUTD")}. I was born in <GeoLabel place="NAG" />, grew up between <GeoLabel place="BOM" /> and the States, and now call <GeoLabel place="DFW" /> home.
       </p>
-      <p className={s.links} {...soft}>
+      <p className={s.links} {...after}>
         <a href={`mailto:${email}`}>Email<Tick /></a>
         <a href={github} target="_blank" rel="noopener noreferrer">GitHub<Tick /></a>
         <a href={linkedin} target="_blank" rel="noopener noreferrer">LinkedIn<Tick /></a>
         <Mute />
       </p></div>
-      <div className={s.face} {...whole}><Portrait /></div>
+      <Portrait className={s.face} />
     </section>
-    <section id="places" className={`${s.container} ${s.places}`} aria-label="Places"><PlacesMap /></section>
+    <section id="places" className={`${s.container} ${s.places}`} aria-label="Places" {...soft}><PlacesMap /></section>
   </div>;
 }
 

@@ -4,6 +4,11 @@
 .lit > canvas { position: absolute; z-index: -1; inset: .5px; width: calc(100% - 1px); height: calc(100% - 1px); }
 /* Blended this way, white covers the light and black is a hole on to it. */
 .ink { display: block; background: #fff; color: #000; mix-blend-mode: screen; }
+/* On a dark page it is all turned round: black covers the light, and white lets it through. */
+@media screen and (prefers-color-scheme: dark) {
+  .lit { background-image: linear-gradient(100deg, #7f8aff, #8fb4ff 45%, #cf8cf0 72%, #ffa566); }
+  .ink { background: #000; color: #fff; mix-blend-mode: multiply; }
+}
 /* Paper takes no light, and a person's own colours come first. */
 @media print { .lit { background: none; } .lit > canvas { display: none; } .ink { mix-blend-mode: normal; } }
 @media (forced-colors: active) { .lit { background: none; } .lit > canvas { display: none; } .ink { mix-blend-mode: normal; background: none; color: inherit; } }

@@ -13,7 +13,7 @@ import { GRID } from "./world-grid";
  * down it is one still picture.
  */
 const FLOWN = 16, HIGHER = 1.1;                      // how much further on, and how much lower, you are once it has been scrolled into view
-const LULL: Moment = { ...clock(35), violet: false, travelled: 8 * SPEED, time: 8, eye: EYE, shown: 1 };
+const LULL: Moment = { ...clock(35), violet: false, travelled: 8 * SPEED, time: 8, eye: EYE, shown: 1, page: "" };
 const AREA = 2e5;                                    // the walls are drawn with no more pixels than this. Only their edges need the screen's own (canyon-scene.ts)
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -23,14 +23,14 @@ export default function River() {
   useEffect(() => {
     const box = land.current;
     if (!box) return;
-    const still = matchMedia("(prefers-reduced-motion: reduce)"), odd = Math.random() < .5 ? 0 : 1;
+    const still = matchMedia("(prefers-reduced-motion: reduce)"), dark = matchMedia("(prefers-color-scheme: dark)"), odd = Math.random() < .5 ? 0 : 1;
     let sheet: HTMLCanvasElement | null = null, canyon: Canyon | null = null, frame = 0, last = 0, time = 0, arrived = 0, shown = 0, seen = false, slow = 0, full = 1, less = 1;
 
     /** How much of it has been scrolled into the window, from none to all there is room for. */
     const come = () => { const { top, height } = box.getBoundingClientRect(); return Math.max(0, Math.min(1, (innerHeight - top) / Math.min(height, innerHeight))); };
     const draw = () => {
-      const { hour, night } = clock(time);
-      const now = still.matches ? LULL : { hour, violet: (night & 1) === odd, travelled: time * SPEED + arrived * FLOWN, time, eye: EYE + (1 - arrived) * HIGHER, shown: smooth(shown) };
+      const { hour, night } = clock(time), page = dark.matches ? "#0b0c13" : "#ffffff";
+      const now = still.matches ? { ...LULL, page } : { hour, violet: (night & 1) === odd, travelled: time * SPEED + arrived * FLOWN, time, eye: EYE + (1 - arrived) * HIGHER, shown: smooth(shown), page };
       try { if (canyon?.draw(now, full * less) && sheet) sheet.dataset.ready = ""; }
       catch (problem) { if (process.env.NODE_ENV === "development") console.error("Canyon:", problem); end(); setBare(true); }
     };
@@ -75,8 +75,8 @@ export default function River() {
     const sizes = new ResizeObserver(set);           // drawn again before the window is next painted, so that it never shows an edge
     const near = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); });
     begin(); sizes.observe(box); if (air.current) sizes.observe(air.current); if (sheet) near.observe(sheet); near.observe(box);
-    still.addEventListener("change", run);
-    return () => { end(); sizes.disconnect(); near.disconnect(); document.removeEventListener("visibilitychange", begin); still.removeEventListener("change", run); };
+    still.addEventListener("change", run); dark.addEventListener("change", run);
+    return () => { end(); sizes.disconnect(); near.disconnect(); document.removeEventListener("visibilitychange", begin); still.removeEventListener("change", run); dark.removeEventListener("change", run); };
   }, []);
 
   return <footer className={s.foot}>

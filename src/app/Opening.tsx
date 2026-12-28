@@ -10,6 +10,7 @@ import { SCENE } from "./opening-scene";
 import { BEAT, CUE, KICKS } from "./opening-score";
 import { createSound } from "./opening-sound";
 import { createShader } from "./shader";
+import { VEIL } from "./soft";
 
 /*
  * The opening. A blank page with a soft cloud of light on it, lights chasing round inside; it gathers speed, and at
@@ -21,8 +22,8 @@ import { createShader } from "./shader";
  * been a press, and then any press at all brings it in, in time. Escape and "Skip intro" leave at once.
  */
 const LINE = "Glad you're here.";
-/** When the light starts to show, and how long it takes to go again, in seconds. */
-const RISE = .4, HOME = 3.1;
+/** When the light starts to show, how long it takes to go again, and after how much of that it is no longer in the way, in seconds. */
+const RISE = .4, HOME = 3.1, CLEAR = 2.5;
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const smooth = (from: number, to: number, value: number) => { const t = clamp((value - from) / (to - from)); return t * t * (3 - 2 * t); };
@@ -35,6 +36,8 @@ const never = () => () => {};
 const unveil = () => document.getElementById(BLANK)?.remove();
 /** What moves on the page behind (Snow.tsx, Lit.tsx) waits while this is said, so that a phone has only the opening to draw. */
 const busy = (on: boolean) => { document.documentElement.toggleAttribute("data-opening", on); };
+/** And what is on the page only starts to come in (soft.ts) once the light is all but gone. */
+const veil = (on: boolean) => { document.documentElement.toggleAttribute(VEIL, on); };
 
 export default function Opening() {
   const showing = useSyncExternalStore(never, isDue, () => false);
@@ -121,6 +124,7 @@ function Stage({ onOver }: { onOver: () => void }) {
       for (; pulse < PULSES.length && clock >= PULSES[pulse][0]; pulse++) if (clock - PULSES[pulse][0] < .1) drum(skin.current, PULSES[pulse][1]);
       if (clock >= THROUGH) dialog.dataset.through = "";
       if (clock >= CUE.leave + 1) busy(false);
+      if (clock >= CUE.leave + CLEAR) veil(false);
       dialog.toggleAttribute("data-held", sound.held && clock > 1.2);
       draw();
       if (clock >= CUE.leave + HOME) { cancelAnimationFrame(frame); finish.current(); }
@@ -133,7 +137,7 @@ function Stage({ onOver }: { onOver: () => void }) {
     const seen = () => { last = performance.now(); sound.pause(document.hidden); };
     const watch = new ResizeObserver(() => { size(); draw(); });
 
-    busy(true);
+    busy(true); veil(true);
     if (!dialog.open) dialog.showModal();
     unveil();                                                      // covered from here on, and drawn while there is nothing to see yet
     dialog.focus({ preventScroll: true });                         // not the first button, or Enter would press it
@@ -143,7 +147,7 @@ function Stage({ onOver }: { onOver: () => void }) {
     document.addEventListener("visibilitychange", seen);
     frame = requestAnimationFrame(tick);
     return () => {
-      busy(false); cancelAnimationFrame(frame); watch.disconnect(); asking.abort(); sound.close(clock >= CUE.leave ? 0 : .5);
+      busy(false); veil(false); cancelAnimationFrame(frame); watch.disconnect(); asking.abort(); sound.close(clock >= CUE.leave ? 0 : .5);
       for (const press of PRESSES) dialog.removeEventListener(press, wake); dialog.removeEventListener("close", shut); dialog.removeEventListener("click", touched);
       dialog.removeEventListener("wheel", hold); dialog.removeEventListener("touchmove", hold);
       document.removeEventListener("visibilitychange", seen);

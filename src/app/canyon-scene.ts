@@ -7,8 +7,8 @@ import { DOT } from "./world-grid";
  * further and further down the canyon. The walls and the sky are smooth. The water, the clouds, the stars and the northern
  * lights are set in the map's own square dots, one colour to a dot, on the map's grid.
  *
- * The page it stands on is white. So the picture is let go on above its frame until the walls have come to their tops, and
- * they stand whole against the page; only the sky between them thins out into it.
+ * The page it stands on is white, or all but black on a device set to dark. So the picture is let go on above its frame until
+ * the walls have come to their tops, and they stand whole against the page; only the sky between them thins out into it.
  *
  * It is drawn in three goes: the walls, which may be made smaller than the window as nothing on them is sharp but their edges;
  * the dots, one pixel each; and then the whole, at the screen's full sharpness. There the sky is finished first, dots and all,
@@ -253,6 +253,7 @@ uniform sampler2D u_walls, u_dots;
 uniform vec2 u_grid, u_near;             // u_near: one pixel of the walls, as a part of the picture
 uniform float u_cell, u_star, u_overcast;
 uniform float u_sharp;                   // one pixel of the screen, in css pixels
+uniform vec3 u_page;                     // the page above it
 
 float dice(vec2 p) { return texture2D(u_noise, (mod(p, 256.) + .5) / 256.).g; }
 // How much of a pixel a dot covers, from the middle of the dot.
@@ -284,10 +285,10 @@ vec4 sky(vec2 p) {
   vec3 rim = mix(vec3(1., .6, .4), vec3(1., .42, .2), u_warm);
   c += rim * bright * (exp(-away * away * 1.6) * .6 + exp(-away * 1.6) * .28 + exp(-away * mix(2.4, .9, ray)) * ray * .16);
   c = mix(c, mix(mix(rim, u_sunInk, .6), mix(vec3(1.), vec3(1., .9, .5), smoothstep(.4, .8, u_warm)), smoothstep(.62, .4, away)), bright * smoothstep(.74, .46, away));
-  // Upwards it grows lighter all the way into the white of the page: evenly to the eye, and through its own colour, not grey.
+  // Upwards it goes over into the page: evenly to the eye, and, where that is to white, through its own colour and not grey.
   float up = blend(p.y);
-  vec3 here = seen(c), hue = seen(mix(u_low, u_cloud, .4));
-  c = shown(vec3(mix(here.x, 1., up), here.yz * (1. - up) + hue.yz / max(length(hue.yz), .02) * up * (1. - up) * (.24 + .24 * up)));
+  vec3 here = seen(c), hue = seen(mix(u_low, u_cloud, .4)), page = seen(u_page);
+  c = shown(vec3(mix(here.x, page.x, up), mix(here.yz, page.yz, up) + hue.yz / max(length(hue.yz), .02) * up * (1. - up) * (.24 + .24 * up) * smoothstep(.5, 1., page.x)));
   return vec4(c, 1.) * (1. - smoothstep(.5, 1., up));
 }
 
@@ -361,7 +362,7 @@ export const clock = (seconds: number) => {
 /** How far above the frame's top there is something to draw: the sky, or the walls at the edges of a wide picture, whichever way the river bends. */
 export const above = (width: number, height: number, sky: number) => Math.ceil(Math.max(sky + 2, height * (.73 * (LENS * width / height / 2 + .16) - HORIZON + .06)));
 
-export type Moment = { hour: number; violet: boolean; travelled: number; time: number; eye: number; shown: number };
+export type Moment = { hour: number; violet: boolean; travelled: number; time: number; eye: number; shown: number; page: string };
 export type Canyon = NonNullable<ReturnType<typeof createCanyon>>;
 
 export function createCanyon(canvas: HTMLCanvasElement) {
@@ -418,7 +419,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
       if (canvas.width !== across || canvas.height !== down) { canvas.width = across; canvas.height = down; }
     },
     /** `detail` is how many pixels of the walls there are to one of css. */
-    draw({ hour, violet, travelled, time, eye, shown }: Moment, detail: number) {
+    draw({ hour, violet, travelled, time, eye, shown, page }: Moment, detail: number) {
       if (!width || !ready()) return false;
       const i = Math.max(1, HOURS.findIndex((it) => hour < it.hour)), a = HOURS[i - 1], b = HOURS[i], t = (hour - a.hour) / (b.hour - a.hour);
       const [top, low, upR, midR, rimR, upL, midL, rimL, cloud] = a.inks.map((ink, k) => ink.map((value, c) => mix(value, b.inks[k][c], t)));
@@ -438,7 +439,7 @@ export function createCanyon(canvas: HTMLCanvasElement) {
         gl.uniform2f(at("u_size"), width, height); gl.uniform2f(at("u_grid"), cols, rows); gl.uniform2f(at("u_way"), Math.cos(way), Math.sin(way));
         one("u_tall", tall); one("u_whole", whole); one("u_broad", broad); gl.uniform2f(at("u_end"), end * (.27 + .11 * dark), end); one("u_cell", cell); one("u_sharp", 1 / ratio); one("u_pixel", height / tall / sheets[0].h);
         gl.uniform2f(at("u_near"), 1 / sheets[0].w, 1 / sheets[0].h); one("u_on", z); one("u_cam", bend(z)); one("u_eye", eye); one("u_time", time); one("u_shown", shown); gl.uniform1fv(at("u_bend"), bends);
-        three("u_top", top); three("u_low", low); three("u_cloud", cloud); three("u_upR", upR); three("u_midR", midR); three("u_rimR", rimR); three("u_upL", upL); three("u_midL", midL); three("u_rimL", rimL);
+        three("u_page", rgb(page)); three("u_top", top); three("u_low", low); three("u_cloud", cloud); three("u_upR", upR); three("u_midR", midR); three("u_rimR", rimR); three("u_upL", upL); three("u_midL", midL); three("u_rimL", rimL);
         three("u_sun", [-.0864 * Math.cos(turn), sunY, there]); three("u_sunInk", [1, mix(.97, .93, warm / .85), mix(.9, .62, warm / .85)]);
         one("u_warm", warm); one("u_lit", mix(.6, 1, smooth(-.1, .12, up)));
         one("u_star", dark); one("u_overcast", Math.min(1 - smooth(18.6, 20.4, hour), smooth(4, 5.2, hour))); one("u_aurora", Math.max(smooth(19.5, 22.5, hour), 1 - smooth(2, 4, hour)));

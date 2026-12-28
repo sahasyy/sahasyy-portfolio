@@ -3,7 +3,7 @@ import { feel } from "./answer";
 import { Tick } from "./Feel";
 import { experiences, projects } from "./portfolio-data";
 import l from "./ledger.module.css";
-import { soft, told } from "./soft";
+import { soft } from "./soft";
 
 export type Entry = {
   id: string; title: string; line: string; meta: string;
@@ -95,17 +95,17 @@ export function useAway(root: RefObject<HTMLElement | null>) {
  */
 export default function Ledger({ name, entries }: { name: string; entries: Entry[] }) {
   return <div className={l.ledger}>
-    {entries.map((entry) => <details key={entry.id} id={`${name}-${entry.id}`} name={name} className={l.row} {...told}>
+    {entries.map((entry) => <details key={entry.id} id={`${name}-${entry.id}`} name={name} className={l.row} {...soft}>
       <summary data-tap="row" onClick={({ currentTarget }) => show(currentTarget.parentElement as HTMLDetailsElement)}>
-        <b {...soft}>{entry.title}</b>
-        <span className={l.meta} data-won={entry.won || undefined} {...soft}>{entry.meta}</span>
-        <span className={l.line} {...soft}>{entry.line}</span>
+        <b>{entry.title}</b>
+        <span className={l.meta} data-won={entry.won || undefined}>{entry.meta}</span>
+        <span className={l.line}>{entry.line}</span>
         <Tick />
       </summary>
-      <div className={l.more}>
-        {entry.paragraphs.map((paragraph) => <p key={paragraph} {...soft}>{paragraph}</p>)}
-        {entry.tools && <p className={l.tools} {...soft}>{entry.tools.join(", ")}</p>}
-        {entry.links.length > 0 && <p className={l.links} {...soft}>{entry.links.map((link) => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}<Tick /></a>)}</p>}
+      <div className={l.more} {...soft}>
+        {entry.paragraphs.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+        {entry.tools && <p className={l.tools}>{entry.tools.join(", ")}</p>}
+        {entry.links.length > 0 && <p className={l.links}>{entry.links.map((link) => <a key={link.href} href={link.href} target="_blank" rel="noopener noreferrer">{link.label}<Tick /></a>)}</p>}
       </div>
     </details>)}
   </div>;

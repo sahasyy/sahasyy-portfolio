@@ -142,6 +142,10 @@
 .mapHeader { flex-wrap: wrap; justify-content: flex-end; }
 .mapCaption { flex: 1 1 104px; text-wrap: balance; }
 .mapCaption > span { display: block; }
+/* What changes from view to view fades over. */
+.mapCaption > span, .register { animation: fade .6s ease-out; }
+@keyframes fade { from { opacity: 0; } }
+@media print { .placesMap * { animation: none !important; } }   /* on paper it is all there at once */
 @media (max-width: 620px) { .mapHeader { gap: 10px 16px; } .mapHeader > div { margin-right: -11px; } }
 /* On a phone some of the headings take two lines and some one. The room is always for two, or the map would hop from view to view. */
 @media (max-width: 459px) { .mapHeader { min-height: calc(2 * 1.4 * 18px); } }
@@ -203,3 +207,19 @@
 }
 @media (max-width: 359px) { .visitorsHead { margin-right: -7px; } }
 @media (prefers-reduced-motion: reduce) { .mapPanel { transition: none; } .ranking li, .bar::after { animation: none; } }
+
+/* On a dark page the land is lit the other way round: bright where it is day, and going down into the dark where it is night. */
+@media screen and (prefers-color-scheme: dark) {
+  .land rect { fill: #93a9f5; }
+  .land rect[data-sky="n"] { fill: #3b429f; }
+  .land rect[data-sky="1"] { fill: #7a5cb8; }
+  .land rect[data-sky="2"] { fill: #cf6a83; }
+  .land rect[data-sky="3"] { fill: #ff8b4a; }
+  .land rect[data-sky="4"] { fill: #ffc199; }
+  .placesMap[data-view="visitors"] .land rect { fill: #55619f; }
+  .placesMap[data-view="visitors"] .land rect:is([data-sky="n"], [data-sky="1"]) { fill: #31366f; }
+  .callout, .calloutLeader, .lensRim { stroke: rgb(236 238 250 / .5); }
+  .lensGrid { stroke: rgb(236 238 250 / .1); }
+  .nobody, .ranking li { color: var(--muted); }
+  .bar { background: rgb(236 238 250 / .12); }
+}

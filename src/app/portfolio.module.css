@@ -2,10 +2,12 @@
  * The page: white, one column, one text size. Allo for reading, Ndot for the name. The colour lives in what is drawn in
  * dots: the name in the opening's own moving light (Lit.tsx), the headshot in one still moment of it, and the map. What is read stays black and
  * grey: a link has its blue in the line under it, and orange is kept for the few things to notice (where I live, a first prize).
+ *
+ * On a device set to dark the page is the canyon's night sky, all but black, and the same few colours are lighter so that they read on it.
  */
 .site {
   --paper: #fff; --sheet: #fff; --shade: #f4f4f4;
-  --ink: #111; --muted: #666; --line: #e8e9f2; --pill: #eceefe;
+  --ink: #111; --muted: #666; --line: #e8e9f2; --pill: #eceefe; --picked: #d9dcfd; --hush: .36;
   --blue: #3b45e0; --blue-deep: #181a5e; --fox: #ff7a2e; --fox-deep: #c84600;
   --column: min(880px, calc(100% - 48px)); --bar: 80px;
   --heading: 560 18px/1.4 var(--font-sans), sans-serif;
@@ -24,11 +26,18 @@
   font-kerning: normal;
   font-synthesis: none;
 }
+@media screen and (prefers-color-scheme: dark) {
+  .site {
+    --paper: #0b0c13; --sheet: #0b0c13; --shade: #14151f;
+    --ink: #eeeff5; --muted: #9c9eac; --line: #222431; --pill: #232750; --picked: #333a8c; --hush: .42;
+    --blue: #97a1ff; --blue-deep: #2b3090; --fox: #ff8440; --fox-deep: #ff9d66;
+  }
+}
 :where(.site) :where(h1, h2, p) { margin: 0; }
 .site a { text-decoration: none; }
 :where(.site) button { color: inherit; }
 .site :focus-visible { outline-color: var(--blue); }
-.site ::selection { background: #d9dcfd; }
+.site ::selection { background: var(--picked); color: var(--ink); }
 .site section { scroll-margin-top: 96px; }
 .container { position: relative; width: var(--column); margin-inline: auto; }
 /* Said aloud, not shown: the tab already says it. */
@@ -38,6 +47,7 @@
 
 /* Laid over the page like ink: whatever is white in it lets the canyon's sky through, the paper round the lit name too. */
 .topbar { position: sticky; top: 0; z-index: 50; mix-blend-mode: multiply; }
+@media screen and (prefers-color-scheme: dark) { .topbar { mix-blend-mode: screen; } }   /* like light, and it is the black in it that is not there */
 /*
  * White behind the header, for the words to go under: only as wide as the column, and soft at its edges. It belongs to the
  * words and not to the header, so at the foot of the page it leaves with the last of them, and the canyon's sky has the
@@ -99,7 +109,7 @@
 .land canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .6s ease-out; }
 .land canvas[data-ready] { opacity: 1; }
 /* Where the canyon cannot be drawn, its sunset stands in for it. */
-.land[data-bare] { background: linear-gradient(#fff, #7d6796 22%, #ff8a5c 52%, #2a1c55 60%, #0d0a24); }
+.land[data-bare] { background: linear-gradient(var(--paper), #7d6796 22%, #ff8a5c 52%, #2a1c55 60%, #0d0a24); }
 
 .links { display: flex; gap: 24px; }
 .links a { position: relative; color: var(--muted); transition: color .18s, scale .3s var(--ease-out); }

@@ -150,13 +150,18 @@ void main() {
 
 /*
  * The same light with nothing round it, for what is printed in it (Lit.tsx): the field alone, seen through the dots. As
- * ink on white it is deepened, the paler it is the more, which keeps the hue and lets the lightest blue and orange be read.
+ * ink on white it is deepened, the paler it is the more, which keeps the hue and lets the lightest blue and orange be read. As
+ * light on a dark page it is the deep blues that have to be lifted, and there is no navy.
  */
 export const INK = `${LIGHT}
 uniform float u_near, u_deep;
+uniform float u_bright;  // 1 where it is read on a dark page, as light, and 0 where it is ink
 void main() {
   vec2 p = (gl_FragCoord.xy / u_size - .5) * sqrt(u_size / min(u_size.x, u_size.y));
-  vec2 glow; vec3 c = field(p, 0., u_near, .72, glow);
+  vec2 glow; vec3 c = field(p, 0., u_near, .72 * (1. - u_bright), glow);
   c = clamp(warmed(c, glow), 0., 1.);
-  gl_FragColor = vec4(pow(c, vec3(u_deep * (1. + .62 * smoothstep(.62, .84, dot(c, vec3(.21, .72, .07)))))), 1.);
+  vec3 ink = pow(c, vec3(u_deep * (1. + .62 * smoothstep(.62, .84, dot(c, vec3(.21, .72, .07))))));
+  // As light it is lifted instead, the deeper it is the more.
+  vec3 light = mix(c, vec3(1.), .42 * smoothstep(.72, .2, dot(c, vec3(.21, .72, .07))));
+  gl_FragColor = vec4(mix(ink, light, u_bright), 1.);
 }`;

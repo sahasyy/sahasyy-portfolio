@@ -61,6 +61,7 @@
   border: 0; border-radius: 8px; background: none; color: #707070; font: 17px var(--font-sans), sans-serif;
   cursor: pointer; transition: color .3s; animation: appear .8s ease-out 1.6s backwards;
 }
+@media screen and (prefers-color-scheme: dark) { .stage { background-color: #0b0c13; } .skip, .sound { color: #9c9eac; } }
 .skip { right: max(12px, env(safe-area-inset-right)); }
 .sound { left: max(12px, env(safe-area-inset-left)); display: none; place-items: center; animation: none; }
 .sound svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

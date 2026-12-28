@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   twitter: { card: "summary", title: "Sahas Sharma · Engineer", description },
 };
 
-export const viewport: Viewport = { themeColor: "#FFFFFF" };
+export const viewport: Viewport = { themeColor: [{ media: "(prefers-color-scheme: light)", color: "#ffffff" }, { media: "(prefers-color-scheme: dark)", color: "#0b0c13" }] };
 
 export default function RootLayout({
   children,
