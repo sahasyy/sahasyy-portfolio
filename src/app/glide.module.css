@@ -1,82 +1,49 @@
-.glide { position: relative; isolation: isolate; display: flex; align-items: center; width: max-content; max-width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; --light: -30deg; --size: 16px; }
+.glide { position: relative; isolation: isolate; display: flex; align-items: center; width: max-content; max-width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; --size: 16px; }
 .glide :is(a, button), .row { font: 500 var(--size)/1.25 var(--font-sans), sans-serif; }
-.glide :is(a, button) {
-  position: relative; padding: 9px 15px; border: 0; border-radius: 999px; background: none;
-  white-space: nowrap; color: var(--muted); transition: color .18s, scale .35s cubic-bezier(.3, 1.6, .5, 1);
-}
+.glide :is(a, button) { position: relative; padding: 9px 15px; border: 0; border-radius: 999px; background: none; white-space: nowrap; color: var(--muted); transition: color .18s; }
 .glide :is(a, button):hover { color: var(--ink); }
-.glide :is(a, button):active { scale: .94; transition-duration: .18s, .08s; }
 /* Until the glass is there, the chosen one is only blue. After that the blue is in the glass. */
 .glide:not([data-glass]) :is([aria-current], [aria-pressed="true"]) { color: var(--blue); }
 .glide :focus-visible { outline-offset: 1px; }
-.row { font-size: calc(var(--size) * var(--lens)); }
-.row span { position: absolute; top: 0; height: 100%; display: flex; align-items: center; }
-.row span::before { content: attr(data-text); }
-/*
- * A finger needs more to land on than the words: what can be pressed goes on a little above and below them. And it stays that
- * large while the words are pressed small, or a press near an end would let go outside it, and count for nothing.
- */
+/* A finger needs more to land on than the words: what can be pressed goes on a little above and below them. */
 .glide :is(a, button)::after, .glide :is(a, button) > label { content: ""; position: absolute; inset: -8px 0; }
-.glide :is(a, button):active::after, .glide :is(a, button):active > label { scale: 1.064; }
 @media (max-width: 620px) { .glide { --size: 15px; } .glide :is(a, button) { padding: 8px 11px; } }
 @media (max-width: 359px) { .glide :is(a, button) { padding: 8px 7px; } }
 
 /*
- * The drop (Glide.tsx). All its pieces stand at the left of the row, and from there are only ever moved and stretched. The
- * ends and the middle are three windows on to the same piece of glass, so that together they are whole.
+ * The glass (Glide.tsx; what it looks like is painted in glass.ts). All its pieces stand at the left of the row, and from there
+ * are only ever moved and stretched.
  */
-.drop { position: absolute; left: 0; width: 0; pointer-events: none; will-change: transform; }
-.drop > *, .window, .tail { position: absolute; left: 0; top: 0; height: 100%; transform-origin: 0 50%; will-change: transform; }
-.left, .middle, .right { overflow: hidden; width: var(--round); }
-.middle { width: calc(var(--wide) - 2 * var(--round) + 2 * var(--lap)); }
-.middle .glass { left: calc(var(--lap) - var(--round)); }
-.right .glass { left: calc(var(--round) - var(--wide)); }
+.drop { position: absolute; left: 0; width: 0; pointer-events: none; }
+.drop > * { position: absolute; left: 0; top: 0; height: 100%; transform-origin: 0 50%; will-change: transform; }
+.drop canvas { display: block; max-width: none; }
+.middle, .shade { width: var(--base); }
 .end { width: 0; }
 .end > * { position: absolute; top: 0; height: 100%; }
+.end > canvas { width: var(--round); }
 .end > .left { left: 0; }
 .end > .right { left: calc(-1 * var(--round)); }
-.slice { overflow: hidden; }
-/* A word that the drop runs on to, or off, is lost in the thick of its edge, and not cut off there. */
-.rim { mask: linear-gradient(to right, #000 1px, #0000 5px); }
-.right.rim { mask: linear-gradient(to left, #000 1px, #0000 5px); }
-.shade { width: var(--wide); border-radius: 999px; box-shadow: var(--below); }
-/* What it draws after it runs under the words. It is lit along its two edges, like the glass it comes out of. */
-.tail { z-index: -1; width: 100px; max-width: none; pointer-events: none; }
-.tail stop { stop-color: var(--foot); }
-.tail stop:is(:first-child, :last-child) { stop-color: rgb(var(--edge)); stop-opacity: .5; }
-.window { overflow: hidden; }
-.row { position: absolute; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 50%; will-change: transform; white-space: nowrap; font-style: normal; color: var(--word); }
-/* Towards the ends its colors come apart, the cool one on the side of the middle and the warm one on the side of the rim. */
-.slice .row { will-change: auto; text-shadow: var(--split) 0 var(--cool), calc(-1 * var(--split)) 0 var(--warm); }
+/* What is seen under it on the page: close by at rest, and further off and softer as it is lifted. */
+.shade::before { content: ""; position: absolute; inset: 8px; border-radius: 999px; box-shadow: var(--flat); }   /* thrown from well inside it, or it would show at the corners when squeezed */
+.lift { opacity: 0; }
+.lift::before { box-shadow: var(--lifted); }
+.window, .slice { overflow: hidden; }
+.window .window { position: absolute; left: 0; top: 0; height: 100%; transform-origin: 0 50%; will-change: transform; }
+.row { position: absolute; left: 0; top: 0; height: 100%; transform-origin: 0 50%; white-space: nowrap; font-style: normal; color: var(--word); }
+.row span { position: absolute; top: 0; height: 100%; display: flex; align-items: center; }
+.row span::before { content: attr(data-text); }
+/* Towards the ends the colors of the words come apart, the cool one on the side of the middle and the warm one on the side of the rim. */
+.slice .row { text-shadow: var(--split) 0 var(--cool), calc(-1 * var(--split)) 0 var(--warm); }
+.glide[data-held] .row { will-change: transform; }
 
-/*
- * The glass itself. Glass is clear, and what is seen of it is light: caught along the rim on the side it comes from and again
- * across from it, thrown on inside as two thin crescents, gathered in the thick of the edge all round, and pooled at the foot,
- * where it comes out again on to the page. The two highlights are split a little into their colors, blue and orange.
- */
 .glide {
-  --word: var(--blue); --cool: rgb(70 160 255 / .75); --warm: rgb(255 122 60 / .75);
-  --top: #e8ecff; --middle: #fdfdff; --foot: #e7ebff; --sheen: #fff; --pool: rgb(102 118 255 / .44);
-  --edge: 72 88 242; --thick: .34; --crescent: 255 255 255; --near: 1; --far: .95; --gather: .44;
-  --rim: rgb(82 106 252 / .9) 4%, rgb(94 112 248 / .46) 30%, rgb(94 112 248 / .26) 54%, rgb(255 152 86 / .58) 78%, rgb(84 96 240 / .85) 96%;
-  --below: 0 1px 2px rgb(36 42 150 / .15), 0 8px 18px rgb(76 92 255 / .27);
+  --word: var(--blue); --cool: rgb(70 160 255 / .6); --warm: rgb(255 122 60 / .6);
+  --flat: 0 1px 2px 8px rgb(36 42 150 / .11), 0 5px 13px 7px rgb(60 74 220 / .13); --lifted: 0 3px 6px 7px rgb(36 42 150 / .07), 0 13px 24px 5px rgb(60 74 220 / .19);
 }
 @media screen and (prefers-color-scheme: dark) {
   .glide {
-    --word: #dbe0ff; --cool: rgb(88 132 255 / .95); --warm: rgb(255 138 72 / .9);
-    --top: #272a40; --middle: #131523; --foot: #191b31; --sheen: rgb(222 229 255 / .15); --pool: rgb(128 142 255 / .46);
-    --edge: 164 176 255; --thick: .3; --crescent: 226 232 255; --near: .5; --far: .34; --gather: .46;
-    --rim: rgb(255 255 255 / .95) 4%, rgb(186 204 255 / .62) 28%, rgb(160 172 255 / .2) 54%, rgb(255 196 150 / .46) 78%, rgb(255 246 238 / .85) 96%;
-    --below: 0 5px 20px rgb(116 130 255 / .22);
+    --word: #dbe0ff; --cool: rgb(88 132 255 / .8); --warm: rgb(255 138 72 / .75);
+    --flat: 0 6px 20px 7px rgb(100 114 255 / .15); --lifted: 0 10px 30px 6px rgb(110 124 255 / .24);
   }
 }
-/* The rim is a border and not a mask, of which Safari leaves out a line where two of the pieces meet. */
-.glass {
-  --body: linear-gradient(var(--top), var(--middle) 48%, var(--foot));
-  position: absolute; left: 0; top: 0; width: var(--wide); height: 100%; border: 1px solid transparent; border-radius: 999px;
-  background: radial-gradient(56% 80% at 50% 114%, var(--pool), transparent 74%) padding-box, radial-gradient(44% 84% at 18% -10%, var(--sheen), transparent 72%) padding-box,
-    var(--body) padding-box, linear-gradient(calc(var(--light) + 180deg), var(--rim)) border-box, var(--body) border-box;
-  box-shadow: inset 1.5px 1.5px 1.5px -1px rgb(var(--crescent) / var(--near)), inset -1.5px -1.5px 1.5px -1px rgb(var(--crescent) / var(--far)),
-    inset 0 0 8px rgb(var(--edge) / var(--thick)), inset 0 -5px 7px -4px rgb(var(--edge) / var(--gather));
-}
-@media (forced-colors: active) { .drop, .tail { display: none; } }
+@media (forced-colors: active) { .drop { display: none; } }
