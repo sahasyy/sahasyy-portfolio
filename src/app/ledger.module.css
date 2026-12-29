@@ -1,8 +1,13 @@
 /* Projects and Experience: a name and one line, with the award or the dates across from it. The rest opens in place. */
-.row { scroll-margin: var(--bar) 0 28px; border-bottom: 1px solid var(--line); }
-/* What is inside opens like a drawer, and shuts like one. A browser that cannot do this yet opens it at once. */
-.row::details-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .42s var(--ease-out), content-visibility .42s allow-discrete; }
-.row[open]::details-content { grid-template-rows: 1fr; }
+.row { scroll-margin: var(--bar) 0 28px; }
+/* A line belongs to the row under it, and goes with that when the one above opens. */
+.row + .row { border-top: 1px solid var(--line); }
+.end { display: block; height: 1px; background: var(--line); }
+/*
+ * What is inside opens like a drawer, and shuts like one (Ledger.tsx). While it shuts it takes up no room any more, but is
+ * still seen. A browser that cannot do this has it gone at once.
+ */
+.row[data-shutting]::details-content { content-visibility: visible; height: 0; }
 .row summary { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 32px; padding: 22px 0; cursor: pointer; list-style: none; }
 .row summary::-webkit-details-marker { display: none; }
 .row b { font-weight: 560; color: var(--ink); transition: color .18s, translate .35s var(--ease-out); }
@@ -22,7 +27,8 @@
 }
 .ledger > .row:not([open]) > summary:focus-visible { opacity: 1; }
 
-.more { min-height: 0; max-width: calc(36em + 16px); margin: 0 -8px; padding: 0 8px; overflow: hidden; }   /* room at the sides while it is still soft */
+.drawer { margin: 0 -8px; padding: 0 8px; overflow: hidden; }   /* room at the sides while it is still soft */
+.more { max-width: 36em; }
 .more::before { content: ""; display: block; height: 2px; }
 .more::after { content: ""; display: block; height: 32px; }
 .more p { color: var(--ink); text-wrap: pretty; }

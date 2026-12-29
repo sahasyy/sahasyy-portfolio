@@ -5,7 +5,7 @@ import s from "./portfolio.module.css";
 import { GeoLabel, PlacesMap } from "./DraftingDetails";
 import { Mute, Tick, useFeel } from "./Feel";
 import Glide from "./Glide";
-import Ledger, { EXPERIENCE, PROJECTS, show, useAway, type Entry } from "./Ledger";
+import Ledger, { arrive, EXPERIENCE, PROJECTS, useAway, type Entry } from "./Ledger";
 import Lit from "./Lit";
 import Portrait, { SHARE } from "./Portrait";
 import River from "./River";
@@ -85,7 +85,7 @@ export default function Portfolio() {
     last.current = tab;
     if (entry) {
       const row = document.getElementById(`${tab}-${entry}`);
-      if (row instanceof HTMLDetailsElement) { row.open = true; show(row, true); return; }
+      if (row instanceof HTMLDetailsElement) { arrive(row); return; }
     }
     if (!changed) return;
     const place = tab === "about" && address && address !== "identity" ? document.getElementById(address) : null;
