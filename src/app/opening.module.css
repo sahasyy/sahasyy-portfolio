@@ -55,7 +55,7 @@
 @keyframes lift-near { 0% { opacity: 0; transform: translateY(0); } 12% { opacity: .039; transform: translateY(-.012em); } 24% { opacity: .366; transform: translateY(-.043em); } 36% { opacity: .719; transform: translateY(-.089em); } 48% { opacity: .622; transform: translateY(-.147em); } 60% { opacity: .281; transform: translateY(-.215em); } 70% { opacity: .094; transform: translateY(-.277em); } 80% { opacity: .016; transform: translateY(-.346em); } 90% { opacity: 0; transform: translateY(-.42em); } 100% { opacity: 0; transform: translateY(-.5em); } }
 @keyframes lift-far { 0% { opacity: 0; transform: translateY(0); } 12% { opacity: 0; transform: translateY(-.012em); } 24% { opacity: 0; transform: translateY(-.043em); } 36% { opacity: 0; transform: translateY(-.089em); } 48% { opacity: .13; transform: translateY(-.147em); } 60% { opacity: .359; transform: translateY(-.215em); } 70% { opacity: .391; transform: translateY(-.277em); } 80% { opacity: .305; transform: translateY(-.346em); } 90% { opacity: .153; transform: translateY(-.42em); } 100% { opacity: 0; transform: translateY(-.5em); } }
 
-/* Both stay out of the way: a grey word on the blank page, white once the light is behind it. */
+/* Both stay out of the way: a grey word and a grey speaker on the blank page, white once the light is behind it. */
 .skip, .sound {
   position: absolute; bottom: max(14px, env(safe-area-inset-bottom)); min-width: 44px; min-height: 44px; padding: 0 12px;
   border: 0; border-radius: 8px; background: none; color: #707070; font: 17px var(--font-sans), sans-serif;
@@ -63,16 +63,14 @@
 }
 @media screen and (prefers-color-scheme: dark) { .stage { background-color: #0b0c13; } .skip, .sound { color: #a6a8b6; } }
 .skip { right: max(12px, env(safe-area-inset-right)); }
-.sound { left: max(12px, env(safe-area-inset-left)); display: none; place-items: center; animation: none; }
+.sound { left: max(12px, env(safe-area-inset-left)); display: grid; place-items: center; }
 .sound svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-.stage[data-held] .sound { display: grid; }
 /* Named only while the line that needs it is up. */
 .credit {
-  position: absolute; left: max(12px, env(safe-area-inset-left)); bottom: max(14px, env(safe-area-inset-bottom)); min-height: 44px; padding: 0 12px;
+  position: absolute; left: calc(max(12px, env(safe-area-inset-left)) + 44px); bottom: max(14px, env(safe-area-inset-bottom)); min-height: 44px; padding: 0 12px;
   display: grid; align-items: center; color: #fff; font: 14px var(--font-sans), sans-serif; text-decoration: none; opacity: 0; visibility: hidden;
   text-shadow: 0 0 3px rgb(52 32 128 / .55), 0 0 14px rgb(52 32 128 / .6); transition: opacity .4s, visibility .4s;
 }
-.stage[data-held] .credit { left: calc(max(12px, env(safe-area-inset-left)) + 44px); }
 .stage[data-step="greet"] .credit { opacity: 1; visibility: visible; transition-delay: .8s; }
 /* On the narrowest phones there is no room for it beside the others, so it stands above them. */
 @container (width < 360px) { .stage .credit { left: 12px; bottom: 50px; } }

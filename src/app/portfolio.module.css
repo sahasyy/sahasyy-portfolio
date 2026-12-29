@@ -75,7 +75,7 @@
   --high: calc(var(--share) * min(880px, 100vw - 48px));
   --leading: calc((var(--high) - 20.8px - var(--gap) - .366 * var(--type)) / 6.5);
   --from: calc(var(--leading) / 2 - .366 * var(--type)); --to: 8px;
-  display: grid; grid-template-columns: 398px 1fr; align-content: start; padding: 72px 0 clamp(110px, 22svh, 220px);
+  display: grid; grid-template-columns: 398px 1fr; align-content: start; padding: min(96px, 12svh) 0 clamp(110px, 22svh, 220px);
   /* The map has a window of its own below this one, and is come to by scrolling. On a very tall screen it does not go quite so far down. */
   min-height: min(100svh - var(--bar), 1040px);
 }
@@ -101,7 +101,7 @@
  * low window, so that its walls keep clear of the header. Its sky and its walls go on past the top of the frame, behind the
  * page, into the room that is left above it.
  */
-.foot { position: relative; z-index: -1; margin-top: auto; padding-top: 282px; pointer-events: none; }
+.foot { position: relative; z-index: -1; margin-top: auto; padding-top: 350px; pointer-events: none; }
 .land { position: relative; overflow: clip visible; }
 .land i { display: block; }
 .whole { position: relative; left: 50%; width: max(100%, calc(var(--column) / 128 * 214)); aspect-ratio: 512 / 225; max-height: min(78svh, max(46svh, (100svh - 96px - .44 * min(880px, 100vw)) * 1.8)); translate: -50%; }
@@ -127,11 +127,11 @@
   .navigation nav { margin-right: -11px; }
   .brand { font-size: 27px; }
   .last { display: none; }
-  .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: 28px; }
+  .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: min(60px, 9svh); }
   .words { min-height: 0; }
   .face { grid-row: 1; width: calc(var(--share) * 100%); }
   .panel { padding-top: 20px; }
-  .foot { padding-top: 102px; }
+  .foot { padding-top: 172px; }
   .air { max-height: 204px; }
 }
 /*

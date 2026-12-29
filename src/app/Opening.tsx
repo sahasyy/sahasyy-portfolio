@@ -1,8 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
-import { buzz } from "./answer";
-import { Skin, Tick, drum } from "./Feel";
+import { buzz, sounds } from "./answer";
+import { Skin, Speaker, Tick, drum } from "./Feel";
 import { greet, type Sky } from "./greeting";
 import o from "./opening.module.css";
 import { BLANK } from "./opening-blank";
@@ -19,7 +19,8 @@ import { VEIL } from "./soft";
  * and the cloud out of sight, with the page behind it. Inspired by Arc's first-launch animation.
  *
  * Nothing has to be pressed. The sound starts by itself where the browser allows that; most hold it back until there has
- * been a press, and then any press at all brings it in, in time. Escape and "Skip intro" leave at once.
+ * been a press, and then any press at all brings it in, in time. The speaker turns it off, here and for next time, and shows
+ * at any moment whether there is something to hear. Escape and "Skip intro" leave at once.
  */
 const LINE = "Glad you're here.";
 /** When the light starts to show, how long it takes to go again, and after how much of that it is no longer in the way, in seconds. */
@@ -49,16 +50,20 @@ type Step = "drift" | "burst" | "greet" | "hush" | "meet" | "leave";
 const STEPS: [Step, number][] = [["burst", CUE.drop], ["greet", CUE.greet - .1], ["hush", CUE.hush], ["meet", CUE.meet - .1], ["leave", CUE.leave]];
 /** A line starts this long ahead of its beat, so that its first letters are there when the beat is. */
 const LEAD = .06;
+/** By now a browser has said whether it lets the sound start, and the speaker shows. */
+const ASKED = 1.2;
 /** Once the words have settled and nothing else is going on, the page starts to be put together under the light. */
 const THROUGH = CUE.drop + 6 * BEAT;
 /** The opening can be felt too, in the same beats as it is heard: a slow pulse, quicker as it draws in, the drop, and then the kicks. When, and how long. */
 const PULSES: [number, number][] = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 9.5, 10, 10.33, 10.67].map((beat): [number, number] => [beat * BEAT, 12]), [CUE.drop, 40], ...KICKS.slice(1).map((step): [number, number] => [CUE.drop + step * BEAT / 4, 18])];
-/** What browsers count as a press. A phone may send only the second. */
-const PRESSES = ["click", "touchend", "keydown"] as const;
+/** What browsers count as a press, the earliest first. Which of them does it is not the same for a mouse, a finger and every browser. */
+const PRESSES = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const;
 
 function Stage({ onOver }: { onOver: () => void }) {
   const stage = useRef<HTMLDialogElement>(null), skin = useRef<HTMLInputElement>(null);
   const finish = useRef(onOver);
+  /** Nothing can be heard: it was turned off, or the browser is holding it back. And whether that was so as a press on the speaker began, since the press itself lets the sound in. */
+  const [quiet, setQuiet] = useState(() => !sounds.on()), before = useRef<boolean | null>(null);
   // Picked once, so that a thought already chosen stays when word comes that there is nothing much in the sky.
   const [luck] = useState(() => Math.random());
   const [said, setSaid] = useState(() => greet(new Date(), null, luck));
@@ -126,7 +131,7 @@ function Stage({ onOver }: { onOver: () => void }) {
       if (clock >= THROUGH) dialog.dataset.through = "";
       if (clock >= CUE.leave + 1) busy(false);
       if (clock >= CUE.leave + CLEAR) veil(false);
-      dialog.toggleAttribute("data-held", sound.held && clock > 1.2);
+      if (clock > ASKED) setQuiet(!sounds.on() || sound.held);
       draw();
       if (clock >= CUE.leave + HOME) { cancelAnimationFrame(frame); finish.current(); }
     };
@@ -164,7 +169,8 @@ function Stage({ onOver }: { onOver: () => void }) {
     </p>
     <p className={`${o.words} ${o.meeting}`} aria-hidden="true"><Line text={LINE} beat={9} /></p>
     <Skin ref={skin} />
-    <button type="button" className={o.sound} aria-label="Turn the sound on"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" /></svg><Tick /></button>
+    <button type="button" className={o.sound} aria-label={quiet ? "Turn the sound on" : "Turn the sound off"} onPointerDown={() => { before.current = quiet; }} onKeyDown={(event) => { if (!event.repeat) before.current = quiet; }}
+      onClick={() => { buzz("tap"); sounds.set(before.current ?? quiet); before.current = null; }}><Speaker on={!quiet} size={22} /><Tick /></button>
     {/* Both licences ask for this wherever what they gave is shown. */}
     {said.from === "weather" && <a className={o.credit} href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com, CC BY 4.0, put into words here">Weather by Open-Meteo<Tick /></a>}
     {said.from === "comet" && <a className={o.credit} href="https://cobs.si/help/data_policy/" target="_blank" rel="noopener" title="Comet data by the COBS Comet Observation Database, CC BY-NC-SA 4.0, put into words here">Comet data by COBS<Tick /></a>}
