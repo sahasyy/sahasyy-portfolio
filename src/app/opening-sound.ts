@@ -1,6 +1,12 @@
 import { sounds } from "./answer";
 import { CUE, END } from "./opening-score";
 
+/**
+ * Browsers keep the music for a month (next.config.ts). So its address says when the drop is: somebody who was here before
+ * that moved is then sent the new one, and never hears the old one under a picture that no longer goes with it.
+ */
+const MUSIC = `/opening.m4a?drop=${Math.round(CUE.drop * 1000)}&end=${Math.round(END * 1000)}`;
+
 /*
  * Plays the opening's music (written in opening-score.ts, rendered to a file). It starts by itself where the browser lets
  * a page make sound unasked; where it doesn't, `wake` from inside any press brings it in at that very moment of the piece.
@@ -24,7 +30,7 @@ export function createSound(where: () => number) {
   try {
     ctx = new AudioContext({ latencyHint: "balanced" });
     const player = ctx;
-    fetch("/opening.m4a").then((file) => file.arrayBuffer()).then((data) => player.decodeAudioData(data)).then((done) => { piece = done; begin(); }).catch(() => {});
+    fetch(MUSIC).then((file) => file.arrayBuffer()).then((data) => player.decodeAudioData(data)).then((done) => { piece = done; begin(); }).catch(() => {});
     ctx.addEventListener("statechange", begin);
     ctx.resume().catch(() => {});
   } catch { ctx = null; }
