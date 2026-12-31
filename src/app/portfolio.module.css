@@ -10,6 +10,9 @@
   --paper: #fff; --sheet: #fff; --shade: #f4f4f4;
   --ink: #111; --muted: #666; --line: #e8e9f2; --picked: #d9dcfd; --hush: .36;
   --blue: #3b45e0; --blue-deep: #181a5e; --fox: #ff7a2e; --fox-deep: #c84600;
+  --panel: #f5f6fb; --rest: #5d6178;
+  /* Corners. A picture has the first. What lies inside something that has it, with 6px between, has the second, so that the two curves run side by side; and so does anything small. What is pressed is round at its ends. */
+  --round: 14px; --round-small: 8px; --round-ends: 999px;
   --column: min(880px, calc(100% - 48px)); --bar: 80px;
   --heading: 560 18px/1.4 var(--font-sans), sans-serif;
   --ease-out: cubic-bezier(.2, .8, .2, 1);
@@ -32,6 +35,7 @@
     --paper: #0b0c13; --sheet: #0b0c13; --shade: #14151f;
     --ink: #f1f2f8; --muted: #a6a8b6; --line: #2a2d3d; --picked: #3d459f; --hush: .42;
     --blue: #a6afff; --blue-deep: #4852dc; --fox: #ff9152; --fox-deep: #ffa877;
+    --panel: #14151f; --rest: #9a9db4;
   }
 }
 :where(.site) :where(h1, h2, p) { margin: 0; }
@@ -74,9 +78,9 @@
   --high: calc(var(--share) * min(880px, 100vw - 48px));
   --leading: calc((var(--high) - 20.8px - var(--gap) - .366 * var(--type)) / 6.5);
   --from: calc(var(--leading) / 2 - .366 * var(--type)); --to: 8px;
-  display: grid; grid-template-columns: 398px 1fr; align-content: start; padding: min(96px, 12svh) 0 clamp(110px, 22svh, 220px);
-  /* The map has a window of its own below this one, and is come to by scrolling. On a very tall screen it does not go quite so far down. */
-  min-height: min(100svh - var(--bar), 1040px);
+  display: grid; grid-template-columns: 398px 1fr; align-content: start; padding: min(96px, 12svh) 0 clamp(80px, 14svh, 150px);
+  /* The map comes after this, just out of sight under the foot of the window. On a very tall screen it does not go quite so far down. */
+  min-height: min(100svh - var(--bar) - 72px, 940px);
 }
 .words { display: flex; flex-direction: column; justify-content: space-between; gap: var(--gap); min-height: calc(var(--high) + var(--from) + var(--to)); }
 .face { position: relative; }
@@ -131,7 +135,7 @@
   .site { --column: calc(100% - 40px); --bar: 68px; font-size: 17px; }
   .brand { font-size: 27px; }
   .last { display: none; }
-  .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: min(60px, 9svh) clamp(80px, 16svh, 180px); min-height: min(100svh - var(--bar) - 40px, 1000px); }
+  .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: min(60px, 9svh) clamp(64px, 13svh, 150px); min-height: min(100svh - var(--bar) - 60px, 960px); }
   .words { min-height: 0; }
   .face { grid-row: 1; width: calc(var(--share) * 100%); }
   .panel { padding-top: 20px; }

@@ -1,5 +1,8 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useEffect, useRef, type CSSProperties } from "react";
 import { FACE, INKS, SHADE, TINT } from "./portrait-grid";
+import { inksAt } from "./portrait-hours";
 import p from "./portrait.module.css";
 import { soft } from "./soft";
 import { DOT, GRID } from "./world-grid";
@@ -8,8 +11,9 @@ import { DOT, GRID } from "./world-grid";
  * The headshot, drawn the way the world is: a grid of the same square dot (DOT, from the map's own grid), one to a cell,
  * all one size and one distance apart. On the map a dot is lit or in shadow by the hour; here it is by the photograph.
  *
- * Its colours are one moment of the opening's light, kept still, and each dot is a single colour of its own. So there is
- * no light behind it that could slip out of step with the dots, and nothing here to run once it is there.
+ * Its colours lie across it as they did across one moment of the opening's light, and which colours they are goes by the
+ * visitor's own hour (portrait-hours.ts). Each dot is a single colour, so there is no light behind it that could slip out of
+ * step with the dots. It is still: only the inks are looked at again, every few minutes.
  *
  * It is a drawing in lines more than a photograph: hair, brows, eyes and smile are where the dots are strong. On a dark page they
  * are strong in the same places, only drawn in light, or it would be another picture. What is behind the head is the faintest on both.
@@ -25,10 +29,10 @@ const lit = (ink: string) => {
 };
 /** One path for each colour within each shade: the same squares as a rect to a cell, at a fraction of the markup. */
 const shades = Array.from({ length: LEVELS }, (_, level) => {
-  const mark = level.toString(16), paths = new Map<string, string>();
+  const mark = level.toString(16), paths = new Map<number, string>();
   SHADE.forEach((line, row) => [...line].forEach((cell, col) => {
     if (cell !== mark) return;
-    const ink = INKS[parseInt(TINT[row][col], 32)];
+    const ink = parseInt(TINT[row][col], 32);
     paths.set(ink, `${paths.get(ink) ?? ""}M${+(col + inset).toFixed(2)} ${+(row + inset).toFixed(2)}h${DOT}v${DOT}h-${DOT}z`);
   }));
   const dark = level / (LEVELS - 1);
@@ -38,11 +42,22 @@ const shades = Array.from({ length: LEVELS }, (_, level) => {
 /** How much of the page's column the square takes for a cell here to be exactly as wide as a cell of the map. */
 export const SHARE = across / GRID.cols;
 
+/** Every ink by its number, as it is on a white page and as light. */
+const inks = (colors: readonly string[]) => Object.fromEntries(colors.flatMap((color, i) => [[`--ink-${i}`, color], [`--lit-${i}`, lit(color)]]));
+const AGAIN = 4 * 60_000;
+
 export default function Portrait({ className }: { className: string }) {
+  const face = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    const look = () => { const now = new Date(); for (const [name, color] of Object.entries(inks(inksAt(now.getHours() + now.getMinutes() / 60)))) face.current?.style.setProperty(name, color); };
+    look();
+    const every = setInterval(look, AGAIN); document.addEventListener("visibilitychange", look);
+    return () => { clearInterval(every); document.removeEventListener("visibilitychange", look); };
+  }, []);
   return <div className={className} {...soft}>
-    <svg className={p.portrait} viewBox={`${inset} ${inset} ${across} ${across}`} role="img" aria-label="Sahas Sharma, smiling, drawn in the same dots as the map">
+    <svg ref={face} className={p.portrait} style={inks(INKS) as CSSProperties} viewBox={`${inset} ${inset} ${across} ${across}`} role="img" aria-label="Sahas Sharma, smiling, drawn in the same dots as the map">
       {shades.map(({ level, paths, ink, light }) => <g key={level} style={{ "--much": ink.toFixed(3), "--much-lit": light.toFixed(3) } as CSSProperties}>
-        {paths.map(([color, d]) => <path key={color} style={{ "--color": color, "--color-lit": lit(color) } as CSSProperties} d={d} />)}
+        {paths.map(([ink, d]) => <path key={ink} style={{ "--color": `var(--ink-${ink})`, "--color-lit": `var(--lit-${ink})` } as CSSProperties} d={d} />)}
       </g>)}
     </svg>
   </div>;

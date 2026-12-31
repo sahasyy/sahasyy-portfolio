@@ -3,16 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import { above, clock, createCanyon, EYE, SPEED, type Canyon, type Moment } from "./canyon-scene";
 import s from "./portfolio.module.css";
+import { rush } from "./rush";
 import { GRID } from "./world-grid";
 
 /*
  * The foot of every tab: flying down a river through a canyon, while a day and a night go by. The scene is in
  * canyon-scene.ts; the walls and the sky are smooth, and the water, the clouds, the stars and the northern lights are in the
  * map's own square dots, on the map's grid. The canyon's walls stand up past the top of their frame, beside the page and
- * behind it. Scrolling it into view flies you down to the water. It moves only while it can be seen, and with motion turned
+ * behind it. Scrolling it into view flies you down to the water. Pulling on from there flies you on down it. It moves only while it can be seen, and with motion turned
  * down it is one still picture.
  */
 const FLOWN = 16, HIGHER = 1.1;                      // how much further on, and how much lower, you are once it has been scrolled into view
+const PULLED = 3.2, GONE = 30;                       // how many times faster it goes while somebody pulls to go on (Onward.tsx), and as they fly off
 const LULL: Moment = { ...clock(35), violet: false, travelled: 8 * SPEED, time: 8, eye: EYE, shown: 1, page: "" };
 const AREA = 2e5;                                    // the walls are drawn with no more pixels than this. Only their edges need the screen's own (canyon-scene.ts)
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -24,13 +26,13 @@ export default function River() {
     const box = land.current;
     if (!box) return;
     const still = matchMedia("(prefers-reduced-motion: reduce)"), dark = matchMedia("(prefers-color-scheme: dark)"), odd = Math.random() < .5 ? 0 : 1;
-    let sheet: HTMLCanvasElement | null = null, canyon: Canyon | null = null, frame = 0, last = 0, time = 0, arrived = 0, shown = 0, seen = false, slow = 0, full = 1, less = 1;
+    let sheet: HTMLCanvasElement | null = null, canyon: Canyon | null = null, frame = 0, last = 0, time = 0, ahead = 0, arrived = 0, shown = 0, seen = false, slow = 0, full = 1, less = 1;
 
     /** How much of it has been scrolled into the window, from none to all there is room for. */
     const come = () => { const { top, height } = box.getBoundingClientRect(); return Math.max(0, Math.min(1, (innerHeight - top) / Math.min(height, innerHeight))); };
     const draw = () => {
       const { hour, night } = clock(time), page = dark.matches ? "#0b0c13" : "#ffffff";
-      const now = still.matches ? { ...LULL, page } : { hour, violet: (night & 1) === odd, travelled: time * SPEED + arrived * FLOWN, time, eye: EYE + (1 - arrived) * HIGHER, shown: smooth(shown), page };
+      const now = still.matches ? { ...LULL, page } : { hour, violet: (night & 1) === odd, travelled: time * SPEED + arrived * FLOWN + ahead, time, eye: EYE + (1 - arrived) * HIGHER - .5 * smooth(rush.pull), shown: smooth(shown), page };
       try { if (canyon?.draw(now, full * less) && sheet) sheet.dataset.ready = ""; }
       catch (problem) { if (process.env.NODE_ENV === "development") console.error("Canyon:", problem); end(); setBare(true); }
     };
@@ -51,7 +53,7 @@ export default function River() {
       // Where a device cannot keep up, the walls are drawn smaller; there is nothing fine on them to lose.
       slow = slow * .96 + (step > .024 ? .04 : 0);
       if (slow > .5 && less > .5) { less *= .8; slow = 0; }
-      time += step; arrived += (come() - arrived) * (1 - Math.exp(-3.8 * step));
+      time += step; ahead += step * SPEED * (PULLED * rush.pull + GONE * rush.gone ** 2); arrived += (come() - arrived) * (1 - Math.exp(-3.8 * step));
       if (canyon?.ready()) shown = Math.min(1, shown + step / 1.1);
       draw();
     };

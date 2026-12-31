@@ -19,7 +19,7 @@ import { VEIL } from "./soft";
  * and the cloud out of sight, with the page behind it. Inspired by Arc's first-launch animation.
  *
  * Nothing has to be pressed. The sound starts by itself where the browser allows that; most hold it back until there has
- * been a press, and then any press at all brings it in, in time, but for one that leaves: a scrap of music on the way out is
+ * been a press, which a few words under the cloud say while it is so, and then any press at all brings it in, in time, but for one that leaves: a scrap of music on the way out is
  * only a noise. The speaker turns it off for this visit, and shows at any moment whether there is something to hear. Escape
  * and "Skip intro" leave at once, and the music dies away behind them.
  */
@@ -54,11 +54,11 @@ const STEPS: [Step, number][] = [["burst", CUE.drop], ["greet", CUE.greet - .1],
 /** A line starts this long ahead of its beat, so that its first letters are there when the beat is. */
 const LEAD = .06;
 /** By now a browser has said whether it lets the sound start, and the speaker shows. */
-const ASKED = 1.2;
+const ASKED = 1;
 /** Once the words have settled and nothing else is going on, the page starts to be put together under the light. */
 const THROUGH = CUE.drop + 6 * BEAT;
 /** The opening can be felt too, in the same beats as it is heard: a slow pulse, quicker as it draws in, the drop, and then the kicks. When, and how long. */
-const PULSES: [number, number][] = [...[1, 2, 3, 4, 5, 6, 7, 8, 9, 9.5, 10, 10.33, 10.67].map((beat): [number, number] => [beat * BEAT, 12]), [CUE.drop, 40], ...KICKS.slice(1).map((step): [number, number] => [CUE.drop + step * BEAT / 4, 18])];
+const PULSES: [number, number][] = [...[7, 6, 5, 4, 3, 2, 1.5, 1, .67, .33].map((beat): [number, number] => [CUE.drop - beat * BEAT, 12]), [CUE.drop, 40], ...KICKS.slice(1).map((step): [number, number] => [CUE.drop + step * BEAT / 4, 18])];
 /** What browsers count as a press, the earliest first. Which of them does it is not the same for a mouse, a finger and every browser. */
 const PRESSES = ["pointerdown", "pointerup", "touchend", "click", "keydown"] as const;
 
@@ -67,6 +67,8 @@ function Stage({ onOver }: { onOver: () => void }) {
   const finish = useRef(onOver);
   /** Nothing can be heard: it was turned off, or the browser is holding it back. And whether that was so as a press on the speaker began, since the press itself lets the sound in. */
   const [quiet, setQuiet] = useState(() => !sounds.on()), before = useRef<boolean | null>(null);
+  /** It is wanted, and the browser holds it back. */
+  const [held, setHeld] = useState(false);
   // Picked once, so that a thought already chosen stays when word comes that there is nothing much in the sky.
   const [luck] = useState(() => Math.random());
   const [said, setSaid] = useState(() => greet(new Date(), null, luck));
@@ -134,7 +136,7 @@ function Stage({ onOver }: { onOver: () => void }) {
       if (clock >= THROUGH) dialog.dataset.through = "";
       if (clock >= CUE.leave + 1) busy(false);
       if (clock >= CUE.leave + CLEAR) veil(false);
-      if (clock > ASKED) setQuiet(!sounds.on() || sound.held);
+      if (clock > ASKED) { setQuiet(!sounds.on() || sound.held); setHeld(sounds.on() && sound.held); }
       draw();
       if (clock >= CUE.leave + HOME) { cancelAnimationFrame(frame); finish.current(); }
     };
@@ -166,6 +168,7 @@ function Stage({ onOver }: { onOver: () => void }) {
 
   return <dialog ref={stage} className={o.stage} aria-label="Welcome" tabIndex={-1}>
     <p className={o.aloud} role="status">{said.hello} {said.line} {LINE}</p>
+    <p className={o.ask} data-on={held || undefined} aria-hidden="true">{matchMedia("(hover: none)").matches ? "Tap" : "Click"} for sound</p>
     <p className={`${o.words} ${o.greeting}`} aria-hidden="true">
       <Line text={said.hello} beat={1} />
       <Line text={said.line} beat={2} />

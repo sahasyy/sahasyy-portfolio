@@ -2,7 +2,7 @@
 .geo { position: relative; text-decoration: underline; text-decoration-style: dotted; text-decoration-color: var(--fox); text-underline-offset: 3px; letter-spacing: .01em; cursor: help; white-space: nowrap; }
 .geo:focus-visible { outline-offset: 3px; border-radius: 2px; }
 .geo::before { content: ""; position: absolute; left: 50%; bottom: calc(100% + 3px); z-index: 5; width: 1px; height: 6px; background: var(--blue-deep, #0a0c10); opacity: 0; translate: -50% 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
-.geoCard { position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 5; display: grid; gap: 5px; width: 176px; padding: 6px; border-radius: 5px; background: var(--blue-deep, #0a0c10); color: #fff; text-align: center; font: 13px/1.2 var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; opacity: 0; translate: calc(-50% + var(--nudge, 0px)) 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
+.geoCard { position: absolute; left: 50%; bottom: calc(100% + 9px); z-index: 5; display: grid; gap: 5px; width: 176px; padding: 6px; border-radius: var(--round, 14px); background: var(--blue-deep, #0a0c10); color: #fff; text-align: center; font: 13px/1.2 var(--font-sans), sans-serif; font-variant-numeric: tabular-nums; opacity: 0; translate: calc(-50% + var(--nudge, 0px)) 3px; pointer-events: none; transition: opacity .14s, translate .14s; }
 .geo[data-placement="below"]::before { bottom: auto; top: calc(100% + 3px); translate: -50% -3px; }
 .geo[data-placement="below"] .geoCard { bottom: auto; top: calc(100% + 9px); translate: calc(-50% + var(--nudge, 0px)) -3px; }
 .geo:is([data-open], :focus-visible)::before { opacity: 1; translate: -50% 0; }
@@ -11,7 +11,7 @@
   .geo:hover::before { opacity: 1; translate: -50% 0; }
   .geo:hover .geoCard { opacity: 1; translate: calc(-50% + var(--nudge, 0px)) 0; }
 }
-.geoPicture { position: relative; display: block; width: 164px; height: 102px; border-radius: 2px; overflow: hidden; background: #1a1d24; }
+.geoPicture { position: relative; display: block; width: 164px; height: 102px; border-radius: var(--round-small, 8px); overflow: hidden; background: #1a1d24; }
 .geoPicture img { object-fit: cover; }
 .geoPicture canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; background: color-mix(in oklab, var(--blue-deep, #0a0c10) 92%, #fff); opacity: 0; }
 .geoPicture canvas[data-printing] { opacity: 1; }
@@ -106,7 +106,7 @@
 .placesMap[data-seen] .markerBody { animation: markerIn .4s cubic-bezier(.3,.7,.2,1) var(--in) backwards; }
 .marker[data-leaving] { pointer-events: none; }
 .marker[data-leaving] .markerBody { scale: 0; transition: scale .3s cubic-bezier(.4,0,.8,.6) var(--out); }
-.markerTip { position: absolute; left: 50%; top: 50%; padding: 6px 11px 7px; border-radius: 8px; background: var(--blue-deep, var(--map-ink)); color: #fff; font: 500 14px/1.2 var(--font-sans), sans-serif; white-space: nowrap; translate: -50% calc(-100% - 6px); opacity: 0; pointer-events: none; transition: opacity .14s, translate .14s; }
+.markerTip { position: absolute; left: 50%; top: 50%; padding: 6px 11px 7px; border-radius: var(--round-small, 8px); background: var(--blue-deep, var(--map-ink)); color: #fff; font: 500 14px/1.2 var(--font-sans), sans-serif; white-space: nowrap; translate: -50% calc(-100% - 6px); opacity: 0; pointer-events: none; transition: opacity .14s, translate .14s; }
 .markerTip::after { content: ""; position: absolute; top: 100%; left: calc(50% - .5px); width: 1px; height: 6px; background: var(--blue-deep, var(--map-ink)); }
 /* One `translate` (not transform + translate): the CSS minifier folds the pair into a single transform. */
 .marker:is(:hover, :focus-visible) .markerTip { opacity: 1; translate: -50% calc(-100% - 10px); }
@@ -198,7 +198,7 @@
 .ranking ol { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .ranking li { display: flex; align-items: baseline; gap: 10px; font: 15.5px/1.5 var(--font-world), sans-serif; font-variant-numeric: tabular-nums; color: var(--muted); animation: rowIn .32s cubic-bezier(.3,.7,.2,1) var(--row) backwards; }
 .ranking .name { overflow: hidden; text-overflow: ellipsis; }
-.bar { position: relative; flex-shrink: 0; align-self: center; width: 56px; height: 3px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.bar { position: relative; flex-shrink: 0; align-self: center; width: 56px; height: 3px; border-radius: var(--round-ends, 999px); background: var(--line); overflow: hidden; }
 .bar::after { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--share) * 100%); background: var(--fox); transform-origin: left; animation: barIn .6s cubic-bezier(.3,.7,.2,1) calc(var(--row) + 120ms) backwards; }
 .count { min-width: 3ch; text-align: right; color: var(--map-ink); }
 @keyframes barIn { from { scale: 0 1; } }

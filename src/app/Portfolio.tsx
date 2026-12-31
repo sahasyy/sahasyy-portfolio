@@ -7,6 +7,7 @@ import { Mute, Tick, useFeel } from "./Feel";
 import Glide from "./Glide";
 import Ledger, { arrive, EXPERIENCE, PROJECTS, useAway, type Entry } from "./Ledger";
 import Lit from "./Lit";
+import Onward from "./Onward";
 import Portrait, { SHARE } from "./Portrait";
 import River from "./River";
 import { after, soft } from "./soft";
@@ -112,5 +113,6 @@ export default function Portfolio() {
       </main>
     </div>
     <River />
+    <Onward next={TABS[TABS.findIndex((item) => item.id === tab) + 1]} />
   </div>;
 }

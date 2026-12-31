@@ -10,7 +10,7 @@
  */
 export const BEAT = 2 / 3;
 const STEP = BEAT / 4;
-const DROP = 11 * BEAT;
+const DROP = 8 * BEAT;
 export const CUE = {
   gather: DROP - 3.5 * BEAT,                         // the orbs start to draw together
   wind: DROP - BEAT,                                // and tighten
@@ -33,9 +33,9 @@ const CHORDS = [
   { from: 13, to: 14.6, notes: [31, 43, 55, 59, 62, 67, 74] },           // home
 ];
 /** The pad before the drop: when each voice joins, in seconds, and its note. No third, so it could still go anywhere. */
-const WAITING = [[.3, 50], [.8, 62], [1.3, 57], [2.7, 67], [3.7, 64], [4.8, 69]];
+const WAITING = [[0, 50], [.1, 62], [.3, 57], [.7, 67], [1.7, 64], [2.8, 69]];
 /** High bells, in half beats from the start. */
-const BELLS = [[2, 86], [5, 93], [6, 91], [8, 86], [9, 88], [11, 98], [12, 93], [14, 86], [15, 91], [17, 95], [18, 93], [19, 98], [20, 91], [21, 98]];
+const BELLS = [[2, 86], [3, 88], [5, 98], [6, 93], [8, 86], [9, 91], [11, 95], [12, 93], [13, 98], [14, 91], [15, 98]];
 /** Kicks after the drop, in sixteenths. The first two fall inside the slide. */
 export const KICKS = [1, 2, 8, 14, 17, 18, 22, 28, 33, 34, 38, 41, 42, 46, 53, 54, 56];
 
@@ -64,7 +64,7 @@ export function compose(ctx: BaseAudioContext) {
   // Everything held goes through one filter, shut before the drop and thrown open by it, and ducks a little for each kick.
   const lid = ctx.createBiquadFilter(), duck = ctx.createGain();
   lid.type = "lowpass"; lid.Q.value = .5;
-  lid.frequency.setValueAtTime(420, 0); lid.frequency.exponentialRampToValueAtTime(760, CUE.wind); lid.frequency.exponentialRampToValueAtTime(420, DROP - .02);
+  lid.frequency.setValueAtTime(500, 0); lid.frequency.exponentialRampToValueAtTime(760, CUE.wind); lid.frequency.exponentialRampToValueAtTime(420, DROP - .02);
   lid.frequency.exponentialRampToValueAtTime(2000, DROP + .12); lid.frequency.setTargetAtTime(1250, DROP + BEAT, 1.2);
   lid.frequency.setTargetAtTime(1900, CUE.leave, .15); lid.frequency.setTargetAtTime(260, CUE.leave + 1.4, .9);
   lid.connect(duck); duck.connect(master); duck.connect(room);
@@ -124,7 +124,7 @@ export function compose(ctx: BaseAudioContext) {
 
   // Before the drop.
   for (const [at, note] of WAITING) sing(note, at, DROP - .10, .0155, { attack: 1.5, release: .06, width: .8 });
-  BELLS.forEach(([half, note], i) => bell(note, half * BEAT / 2, .011 + .0006 * i, [-.6, .7, -.2, .5][i % 4]));
+  BELLS.forEach(([half, note], i) => bell(note, half * BEAT / 2, .0128 + .0006 * i, [.5, -.6, .7, -.2][i % 4]));
   air(CUE.wind - BEAT, 2 * BEAT, 180, 2600, .050, 2 * BEAT - .03, duck);
 
   // The drop, and the chords after it.

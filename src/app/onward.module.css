@@ -1,0 +1,10 @@
+/* What comes next, over the river, and the light at the end of the canyon (Onward.tsx). The header stays above both. */
+.word {
+  position: fixed; z-index: 47; left: 50%; top: calc(var(--vanish, 70vh) - 2.1em); margin: 0; opacity: 0; transform: translate(-50%, 26px); pointer-events: none;
+  font: 400 clamp(38px, 5.4vw, 68px)/1 var(--font-dot), monospace; color: #fff; white-space: nowrap; text-shadow: 0 0 .08em rgb(24 16 70 / .6), 0 0 .3em rgb(24 16 70 / .5), 0 0 .9em rgb(24 16 70 / .5);
+}
+.light { position: fixed; z-index: 48; inset: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.light[data-on] { visibility: visible; }
+.disc { position: absolute; left: 50%; top: var(--vanish, 70vh); width: 100vmax; height: 100vmax; border-radius: 50%; background: var(--paper); mask: radial-gradient(closest-side, #000, rgb(0 0 0 / .94) 14%, rgb(0 0 0 / .8) 26%, rgb(0 0 0 / .58) 40%, rgb(0 0 0 / .34) 54%, rgb(0 0 0 / .15) 69%, rgb(0 0 0 / .04) 84%, transparent); opacity: 0; will-change: transform, opacity; }
+.sheet { position: absolute; inset: 0; background: var(--paper); opacity: 0; will-change: opacity; }
+@media print { .word, .light { display: none; } }
