@@ -97,7 +97,7 @@ export function Speaker({ on, size }: { on: boolean; size: number }) {
   return <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" /><path d={on ? "M15.5 9.2a4 4 0 0 1 0 5.6M18 6.7a7.5 7.5 0 0 1 0 10.6" : "M16 9.5l5 5M21 9.5l-5 5"} /></svg>;
 }
 
-/** Turns the sounds off and on, for good. */
+/** Turns the sounds off and on, for this visit. */
 export function Mute() {
   const on = useSyncExternalStore(sounds.listen, sounds.on, () => true);
   return <button type="button" className={c.mute} data-tap="none" aria-label="Sounds" aria-pressed={on} title={on ? "Turn sounds off" : "Turn sounds on"}

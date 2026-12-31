@@ -7,5 +7,3 @@
 .portrait g { fill-opacity: var(--much); }
 .portrait path { fill: var(--color); }
 @media screen and (prefers-color-scheme: dark) { .portrait g { fill-opacity: var(--much-lit); } .portrait path { fill: var(--color-lit); } }
-.over { position: absolute; max-width: none; pointer-events: none; }
-@media print { .over { display: none; } }

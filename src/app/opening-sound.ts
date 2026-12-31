@@ -7,13 +7,13 @@ import { CUE, END } from "./opening-score";
  * `where` says how far in the picture is. Where somebody has turned the sounds off, it plays on at no volume.
  */
 export function createSound(where: () => number) {
-  let ctx: AudioContext | null = null, piece: AudioBuffer | null = null, source: AudioBufferSourceNode | null = null, out: GainNode | null = null, started = 0, playing = false, was = -1, moved = 0;
+  let ctx: AudioContext | null = null, piece: AudioBuffer | null = null, source: AudioBufferSourceNode | null = null, out: GainNode | null = null, away: GainNode | null = null, started = 0, playing = false, was = -1, moved = 0;
   const begin = () => {
     if (!ctx || !piece || playing || ctx.state !== "running") return;
     const from = Math.max(0, where()); if (from > CUE.leave + 1) return;
     const now = ctx.currentTime; source = ctx.createBufferSource();
     out = ctx.createGain(); out.gain.setValueAtTime(0, now); out.gain.linearRampToValueAtTime(sounds.on() ? 1 : 0, now + (from > 1 ? .35 : .02));
-    source.buffer = piece; source.connect(out); out.connect(ctx.destination); source.start(now, from);
+    source.buffer = piece; source.connect(out); away ??= ctx.createGain(); out.connect(away); away.connect(ctx.destination); source.start(now, from);
     started = now - from; playing = true;
   };
   const wake = () => { if (ctx?.state === "suspended") ctx.resume().catch(() => {}); };
@@ -42,11 +42,15 @@ export function createSound(where: () => number) {
     again() { source?.stop(); playing = false; begin(); },
     wake,
     pause(hidden: boolean) { if (ctx && playing) void (hidden ? ctx.suspend() : ctx.resume()); },
-    /** Die away over this many seconds, then let go. Zero lets what is left of the piece run out first. */
+    /**
+     * Die away over this many seconds, then let go. Zero lets what is left of the piece run out first. The dying away has a
+     * knob of its own: on the one that is still turning the music up, or off, it would jump. And it is all but silent well
+     * before the end, as letting go of something that can still be heard is a click.
+     */
     close(fade = 0) {
       const old = ctx; ctx = null; if (fade || !old) deaf();
       if (!old) return;
-      if (fade && out) out.gain.setTargetAtTime(0, old.currentTime, fade / 4);
+      if (fade) away?.gain.setTargetAtTime(0, old.currentTime, fade / 8);
       setTimeout(() => { deaf(); if (old.state !== "closed") void old.close(); }, (fade || END - CUE.leave) * 1000);
     },
   };

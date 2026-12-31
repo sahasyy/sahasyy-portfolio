@@ -3,8 +3,8 @@
  * under it. Each comes up a little out of a soft blur, and those that come into view together follow one another down the page.
  * A tab that is opened again comes in again, and so does what a row has to say.
  *
- * `{...soft}` goes on such a piece, and `{...after}` on one that waits for the piece before it to have come. `playing(...)` is
- * for something with a way of its own of coming in (Portrait.tsx). The rest is in soft.module.css.
+ * `{...soft}` goes on such a piece, and `{...after}` on one that waits for the piece before it to have come. The rest
+ * is in soft.module.css.
  */
 import { BLANK } from "./opening-blank";
 
@@ -16,34 +16,25 @@ const FADE: Keyframe[] = [{ opacity: 0, transform: "translateY(14px)", filter: "
 
 /** While the opening covers the page (Opening.tsx), or before it has been decided on (opening-blank.ts). */
 export const VEIL = "data-veil";
-let opened = false;                                                // whether the opening has only just gone
-const early = () => {
-  const veiled = document.documentElement.hasAttribute(VEIL) || document.getElementById(BLANK) !== null;
-  opened ||= veiled;
-  return veiled || document.fonts.status === "loading";
-};
-
-/** Has a thing come in, from now on, in its own way. `opened` is true right after the opening. It says when it is done, and gives back how to have it done at once. */
-type Play = (block: HTMLElement, opened: boolean, over: () => void) => () => void;
-const plays = new WeakMap<HTMLElement, Play>();
+const early = () => document.documentElement.hasAttribute(VEIL) || document.getElementById(BLANK) !== null || document.fonts.status === "loading";
 
 /** What is on its way in, and how to have it there at once. */
 const coming = new Map<HTMLElement, () => void>();
 const gone = (block: HTMLElement) => { coming.get(block)?.(); delete block.dataset.come; };
 
 function come(blocks: HTMLElement[]) {
-  const tops = new Map(blocks.map((block) => [block, block.getBoundingClientRect().top]));
-  let late = 0, started = 0;
-  for (const block of blocks.sort((a, b) => tops.get(a)! - tops.get(b)!)) {
+  const places = new Map(blocks.map((block) => [block, block.getBoundingClientRect()]));
+  let late = 0, above: DOMRect | undefined;
+  for (const block of blocks.sort((a, b) => places.get(a)!.top - places.get(b)!.top)) {
     block.dataset.come = "";
     if (blocks.some((other) => other !== block && other.contains(block))) continue;                // it comes with what it is in
-    const over = () => coming.delete(block), play = plays.get(block);
-    if (play) { coming.set(block, play(block, opened, over)); continue; }
-    if (started++) late += block.dataset.wave === "after" ? TURN : NEXT;
+    const over = () => coming.delete(block);
+    const place = places.get(block)!;
+    if (above) late += block.dataset.wave === "after" ? TURN : place.top < above.bottom - 1 ? 0 : NEXT;   // two side by side come as one
+    above = place;
     const fade = block.animate(FADE, { duration: RISE, delay: late, easing: "cubic-bezier(.22, .7, .3, 1)", fill: "backwards" });
     coming.set(block, () => { over(); fade.cancel(); }); fade.onfinish = over;
   }
-  opened = false;
 }
 
 const waiting = new Set<HTMLElement>(), known = new Set<HTMLElement>();
@@ -81,4 +72,3 @@ const watch = (block: HTMLElement | null) => {
 
 export const soft = { "data-wave": "", ref: watch };
 export const after = { "data-wave": "after", ref: watch };
-export const playing = (play: Play) => ({ "data-wave": "", ref: (block: HTMLElement | null) => { if (block) plays.set(block, play); return watch(block); } });

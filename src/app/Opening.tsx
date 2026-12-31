@@ -19,12 +19,15 @@ import { VEIL } from "./soft";
  * and the cloud out of sight, with the page behind it. Inspired by Arc's first-launch animation.
  *
  * Nothing has to be pressed. The sound starts by itself where the browser allows that; most hold it back until there has
- * been a press, and then any press at all brings it in, in time. The speaker turns it off, here and for next time, and shows
- * at any moment whether there is something to hear. Escape and "Skip intro" leave at once.
+ * been a press, and then any press at all brings it in, in time, but for one that leaves: a scrap of music on the way out is
+ * only a noise. The speaker turns it off for this visit, and shows at any moment whether there is something to hear. Escape
+ * and "Skip intro" leave at once, and the music dies away behind them.
  */
 const LINE = "Glad you're here.";
 /** When the light starts to show, how long it takes to go again, and after how much of that it is no longer in the way, in seconds. */
 const RISE = .4, HOME = 3.1, CLEAR = 2.5;
+/** How long the music takes to die away for somebody who leaves early, in seconds. */
+const FADE = 1.6;
 
 const clamp = (value: number) => Math.max(0, Math.min(1, value));
 const smooth = (from: number, to: number, value: number) => { const t = clamp((value - from) / (to - from)); return t * t * (3 - 2 * t); };
@@ -136,7 +139,7 @@ function Stage({ onOver }: { onOver: () => void }) {
       if (clock >= CUE.leave + HOME) { cancelAnimationFrame(frame); finish.current(); }
     };
 
-    const wake = () => sound.wake();
+    const wake = (event: Event) => { if (!(event.target instanceof Element && event.target.closest("[data-leaves]")) && !(event instanceof KeyboardEvent && event.key === "Escape")) sound.wake(); };
     const shut = () => { if (!dialog.open) finish.current(); };    // Escape. The event is late, so make sure it is still true.
     const hold = (event: Event) => { if (event.target !== skin.current) event.preventDefault(); };   // the page behind stays where it is; a switch sees to that itself
     const touched = (event: Event) => { if (!(event.target instanceof Element && event.target.closest("a, button"))) buzz("tap"); };
@@ -153,7 +156,7 @@ function Stage({ onOver }: { onOver: () => void }) {
     document.addEventListener("visibilitychange", seen);
     frame = requestAnimationFrame(tick);
     return () => {
-      busy(false); veil(false); cancelAnimationFrame(frame); watch.disconnect(); asking.abort(); sound.close(clock >= CUE.leave ? 0 : .5);
+      busy(false); veil(false); cancelAnimationFrame(frame); watch.disconnect(); asking.abort(); sound.close(clock >= CUE.leave ? 0 : FADE);
       for (const press of PRESSES) dialog.removeEventListener(press, wake); dialog.removeEventListener("close", shut); dialog.removeEventListener("click", touched);
       dialog.removeEventListener("wheel", hold); dialog.removeEventListener("touchmove", hold);
       document.removeEventListener("visibilitychange", seen);
@@ -174,7 +177,7 @@ function Stage({ onOver }: { onOver: () => void }) {
     {/* Both licences ask for this wherever what they gave is shown. */}
     {said.from === "weather" && <a className={o.credit} href="https://open-meteo.com/" target="_blank" rel="noopener" title="Weather data by Open-Meteo.com, CC BY 4.0, put into words here">Weather by Open-Meteo<Tick /></a>}
     {said.from === "comet" && <a className={o.credit} href="https://cobs.si/help/data_policy/" target="_blank" rel="noopener" title="Comet data by the COBS Comet Observation Database, CC BY-NC-SA 4.0, put into words here">Comet data by COBS<Tick /></a>}
-    <button type="button" className={o.skip} onClick={() => { buzz("tap"); onOver(); }}>Skip intro<Tick /></button>
+    <button type="button" className={o.skip} data-leaves="" onClick={() => { buzz("tap"); onOver(); }}>Skip intro<Tick /></button>
   </dialog>;
 }
 

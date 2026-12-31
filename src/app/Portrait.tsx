@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { FACE, INKS, SHADE, TINT } from "./portrait-grid";
 import p from "./portrait.module.css";
-import { playing } from "./soft";
+import { soft } from "./soft";
 import { DOT, GRID } from "./world-grid";
 
 /*
@@ -38,45 +38,8 @@ const shades = Array.from({ length: LEVELS }, (_, level) => {
 /** How much of the page's column the square takes for a cell here to be exactly as wide as a cell of the map. */
 export const SHARE = across / GRID.cols;
 
-/** How long the dots take to come, right after the opening and any other time, and how long each one of them takes, in milliseconds. */
-const FIRST = 2000, AGAIN = 1000, EACH = 260;
-
-/**
- * The dots come one by one, here and there, until there is a face: a few, then many at once, then the last few.
- * What is painted is not the dots but the page over them, cell by cell, and a cell is taken away when its dot is due. So what
- * comes out from under it is the picture itself.
- */
-const populate = playing((block, opened, over) => {
-  const picture = block.querySelector("svg")!, sheet = document.createElement("canvas"), pen = sheet.getContext("2d"), n = FACE.cells, last = opened ? FIRST : AGAIN;
-  const box = picture.getBoundingClientRect(), base = block.getBoundingClientRect(), sharp = Math.min(devicePixelRatio || 1, 3), room = 2;
-  const side = Math.round((box.width + 2 * room) * sharp), cell = box.width / across * sharp, edge = (i: number) => i === 0 ? 0 : i === n ? side : Math.round(room * sharp + (i - inset) * cell);
-  const cells = Array.from({ length: n * n }, (_, i) => i);
-  for (let i = cells.length - 1; i > 0; i--) { const other = Math.floor(Math.random() * (i + 1)); [cells[i], cells[other]] = [cells[other], cells[i]]; }
-  const due = cells.map((_, i) => (.5 - Math.sin(Math.asin(1 - 2 * i / cells.length) / 3)) * last);
-
-  let frame = 0, from = 0;
-  const end = () => { cancelAnimationFrame(frame); clearTimeout(sure); sheet.remove(); over(); };
-  const sure = setTimeout(end, last + EACH + 1500);                // should the painting ever fail, the picture is there all the same
-  if (!pen || !side) { end(); return end; }
-  sheet.width = sheet.height = side; sheet.ariaHidden = "true"; sheet.className = p.over;
-  sheet.style.cssText = `left:${box.left - base.left - room}px;top:${box.top - base.top - room}px;width:${side / sharp}px;height:${side / sharp}px`;
-  pen.fillStyle = getComputedStyle(picture).backgroundColor; pen.fillRect(0, 0, side, side); block.append(sheet);
-  let clock = 0, first = 0;
-  const paint = (now: number) => {
-    clock += Math.min(from ? now - from : 0, 50); from = now;      // held up, it goes on from where it was
-    for (let i = first; i < cells.length && due[i] < clock; i++) {
-      const way = (clock - due[i]) / EACH, col = cells[i] % n, row = (cells[i] - col) / n, x = edge(col), y = edge(row), w = edge(col + 1) - x, h = edge(row + 1) - y;
-      pen.clearRect(x, y, w, h);
-      if (way < 1) { pen.globalAlpha = (1 - way) ** 2; pen.fillRect(x, y, w, h); } else if (i === first) first++;
-    }
-    if (first < cells.length) frame = requestAnimationFrame(paint); else end();
-  };
-  frame = requestAnimationFrame(paint);
-  return end;
-});
-
 export default function Portrait({ className }: { className: string }) {
-  return <div className={className} {...populate}>
+  return <div className={className} {...soft}>
     <svg className={p.portrait} viewBox={`${inset} ${inset} ${across} ${across}`} role="img" aria-label="Sahas Sharma, smiling, drawn in the same dots as the map">
       {shades.map(({ level, paths, ink, light }) => <g key={level} style={{ "--much": ink.toFixed(3), "--much-lit": light.toFixed(3) } as CSSProperties}>
         {paths.map(([color, d]) => <path key={color} style={{ "--color": color, "--color-lit": lit(color) } as CSSProperties} d={d} />)}

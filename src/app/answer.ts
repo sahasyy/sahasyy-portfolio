@@ -16,10 +16,12 @@ let file: Promise<ArrayBuffer> | undefined;
 /** Has the file at hand, so that the very first press can be heard. */
 export const fetchSounds = () => file ??= fetch("/press.wav").then((answer) => { if (!answer.ok) throw new Error(`press.wav: ${answer.status}`); return answer.arrayBuffer(); }).catch((error) => { file = undefined; throw error; });
 
-const KEY = "sahas:interaction-sounds", CHANGE = "sahas:sounds";
+const CHANGE = "sahas:sounds";
+let wanted = true;
+/** Everything can be heard until somebody turns it off, and that holds for as long as they are here: the next visit starts with its sound on again. */
 export const sounds = {
-  on: () => { try { return localStorage.getItem(KEY) !== "off"; } catch { return true; } },
-  set(on: boolean) { try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* then sounds stay on */ } dispatchEvent(new Event(CHANGE)); },
+  on: () => wanted,
+  set(on: boolean) { wanted = on; dispatchEvent(new Event(CHANGE)); },
   listen: (update: () => void) => { addEventListener(CHANGE, update); return () => removeEventListener(CHANGE, update); },
 };
 
