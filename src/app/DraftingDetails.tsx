@@ -887,7 +887,8 @@ export function PlacesMap() {
     const first = window.setTimeout(() => { update(); setFlying(!reducedMotion()); }, 0);
     const timer = window.setInterval(() => { if (near) update(); }, often);
     const node = root.current;
-    const observer = new IntersectionObserver(([entry]) => {
+    const observer = new IntersectionObserver((news) => {
+      const entry = news[news.length - 1];                         // several can come at once, and only the last still holds
       setInView(near = entry.isIntersecting);
       if (near && Date.now() - at > often) update();
       if (entry.isIntersecting && entry.intersectionRatio >= .25) setSeen(true);

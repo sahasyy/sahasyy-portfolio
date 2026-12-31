@@ -73,7 +73,7 @@ export default function River() {
     };
 
     const sizes = new ResizeObserver(set);           // drawn again before the window is next painted, so that it never shows an edge
-    const near = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); });
+    const near = new IntersectionObserver((news) => { const entry = news[news.length - 1]; seen = entry.isIntersecting; run(); });
     begin(); sizes.observe(box); if (air.current) sizes.observe(air.current); if (sheet) near.observe(sheet); near.observe(box);
     still.addEventListener("change", run); dark.addEventListener("change", run);
     return () => { end(); sizes.disconnect(); near.disconnect(); document.removeEventListener("visibilitychange", begin); still.removeEventListener("change", run); dark.removeEventListener("change", run); };

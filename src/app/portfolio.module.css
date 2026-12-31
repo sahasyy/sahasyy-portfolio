@@ -131,7 +131,7 @@
   .site { --column: calc(100% - 40px); --bar: 68px; font-size: 17px; }
   .brand { font-size: 27px; }
   .last { display: none; }
-  .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: min(60px, 9svh); }
+  .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-block: min(60px, 9svh) clamp(80px, 16svh, 180px); min-height: min(100svh - var(--bar) - 40px, 1000px); }
   .words { min-height: 0; }
   .face { grid-row: 1; width: calc(var(--share) * 100%); }
   .panel { padding-top: 20px; }

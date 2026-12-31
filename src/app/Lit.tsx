@@ -51,7 +51,7 @@ export default function Lit({ children }: { children: ReactNode }) {
       if (!w || !h) return;
       shader.size(Math.max(4, Math.round(w * scale)), Math.max(4, Math.round(h * scale))); draw();
     });
-    const sight = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; run(); });
+    const sight = new IntersectionObserver((news) => { const entry = news[news.length - 1]; seen = entry.isIntersecting; run(); });
     const lost = () => canvas.remove();
     const pressed = () => { push = RUSH; };                        // it runs on for a moment, and settles
 
