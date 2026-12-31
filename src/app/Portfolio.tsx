@@ -48,10 +48,10 @@ const read = (address: string): { tab: Tab; entry: string } => {
 };
 
 /** The first tab: a paragraph and a headshot side by side, then where I have been. */
-function About() {
+function About({ shown }: { shown: boolean }) {
   // The names in the paragraph lead to their row on the Experience tab, already open.
   const told = (id: string, label: string) => <a href={`#experience-${id}`}>{label}<Tick /></a>;
-  return <div className={s.home}>
+  return <div className={s.home} data-shown={shown || undefined}>
     <section id="identity" className={`${s.container} ${s.identity}`} aria-labelledby="identity-title" style={{ "--share": SHARE } as CSSProperties}>
       <h1 id="identity-title" className={s.unseen}>Sahas Sharma</h1>
       <div className={s.words}><p className={s.bio} {...soft}>
@@ -104,8 +104,8 @@ export default function Portfolio() {
         </div>
       </header>
       <main id="main">
-        <About />
-        {LISTS.map((list) => <section key={list.id} id={list.id} className={`${s.container} ${s.panel}`} aria-labelledby={`${list.id}-heading`}>
+        <About shown={tab === "about"} />
+        {LISTS.map((list) => <section key={list.id} id={list.id} className={`${s.container} ${s.panel}`} data-shown={list.id === tab || undefined} aria-labelledby={`${list.id}-heading`}>
           <h2 id={`${list.id}-heading`} className={s.unseen}>{list.title}</h2>
           <Ledger name={list.id} entries={list.entries} />
         </section>)}

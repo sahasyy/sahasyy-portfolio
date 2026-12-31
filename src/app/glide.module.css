@@ -1,14 +1,15 @@
-.glide { position: relative; isolation: isolate; display: flex; align-items: center; width: max-content; max-width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; --size: 16px; }
+.glide { position: relative; isolation: isolate; display: flex; align-items: center; width: max-content; max-width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; --size: 16px; --pad: 15px; margin-right: calc(-1 * var(--pad)); }   /* so that its last word ends where the column does */
 .glide :is(a, button), .row { font: 500 var(--size)/1.25 var(--font-sans), sans-serif; }
-.glide :is(a, button) { position: relative; padding: 9px 15px; border: 0; border-radius: 999px; background: none; white-space: nowrap; color: var(--muted); transition: color .18s; }
+.glide :is(a, button) { position: relative; padding: 9px var(--pad); border: 0; border-radius: 999px; background: none; white-space: nowrap; color: var(--muted); transition: color .18s; }
 .glide :is(a, button):hover { color: var(--ink); }
 /* Until the glass is there, the chosen one is only blue. After that the blue is in the glass. */
 .glide:not([data-glass]) :is([aria-current], [aria-pressed="true"]) { color: var(--blue); }
 .glide :focus-visible { outline-offset: 1px; }
 /* A finger needs more to land on than the words: what can be pressed goes on a little above and below them. */
 .glide :is(a, button)::after, .glide :is(a, button) > label { content: ""; position: absolute; inset: -8px 0; }
-@media (max-width: 620px) { .glide { --size: 15px; } .glide :is(a, button) { padding: 8px 11px; } }
-@media (max-width: 359px) { .glide :is(a, button) { padding: 8px 7px; } }
+@media (max-width: 639px) { .glide { --size: 15px; --pad: 11px; } .glide :is(a, button) { padding-block: 8px; } }
+@media (max-width: 359px) { .glide { --pad: 7px; } }
+@media (max-width: 319px) { .glide { --size: 14px; --pad: 3.5px; } }
 
 /*
  * The glass (Glide.tsx; what it looks like is painted in glass.ts). All its pieces stand at the left of the row, and from there

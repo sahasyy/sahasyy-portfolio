@@ -714,9 +714,13 @@ function skies(time: number, dots: readonly { lat: number; lon: number }[] = lan
   }).join("");
 }
 
-const Land = memo(function Land({ sky }: { sky: string }) {
-  return <g className={s.land} data-land="">{landCells.map((cell, index) => <rect key={index} x={cell.col + (1 - DOT) / 2} y={cell.row + (1 - DOT) / 2} width={DOT} height={DOT} data-sky={sky[index]} />)}</g>;
+/** The land: thousands of dots, but one shape for each of the few lights there are, which is far less for a phone to keep than an element to a dot. */
+const Land = memo(function Land({ dots, sky, size }: { dots: readonly { x: number; y: number }[]; sky: string; size: number }) {
+  const lights = new Map<string, string>(), side = +size.toFixed(4);
+  dots.forEach((dot, index) => { const light = sky[index] ?? "d"; lights.set(light, `${lights.get(light) ?? ""}M${+(dot.x - size / 2).toFixed(3)} ${+(dot.y - size / 2).toFixed(3)}h${side}v${side}h-${side}z`); });
+  return <g className={s.land} data-land="">{[...lights].map(([light, d]) => <path key={light} data-sky={light} d={d} />)}</g>;
 });
+const WORLD = landCells.map((cell) => ({ x: cell.col + .5, y: cell.row + .5 }));
 
 const MERIDIANS = [-150, -120, -90, -60, -30, 0, 30, 60, 90, 120, 150];
 const EQUATOR = project(0, 0).y, CANCER = project(23.44, 0).y, CAPRICORN = project(-23.44, 0).y;
@@ -789,15 +793,10 @@ function Flight({ k, active, flying }: { k: number; active: number; flying: bool
   </>;
 }
 
-const LensLand = memo(function LensLand({ dots, sky, scale }: { dots: { x: number; y: number }[]; sky: string; scale: number }) {
-  const size = .44 / scale;
-  return <g className={s.land} data-land="">{dots.map((dot, index) => <rect key={index} x={dot.x - size / 2} y={dot.y - size / 2} width={size} height={size} data-sky={sky[index]} />)}</g>;
-});
-
-/** Where every dot of the land is on the drawing, in the order they are drawn: the world, then each detail view. */
-const DOTS = [
-  landCells.map((cell) => ({ x: cell.col + .5, y: cell.row + .5 })),
-  ...DETAILS.map(({ dots, lens, centre, scale }) => dots.map((dot) => ({ x: lens.x + (dot.x - centre.x) * scale, y: lens.y + (dot.y - centre.y) * scale }))),
+/** Every piece of land there is, in the order they are drawn: the world, then each detail view, and how to get from a dot of it to its place on the drawing. */
+const LANDS: { dots: readonly { x: number; y: number }[]; size: number; at: (dot: { x: number; y: number }) => { x: number; y: number } }[] = [
+  { dots: WORLD, size: DOT, at: (dot) => dot },
+  ...DETAILS.map(({ dots, lens, centre, scale }) => ({ dots, size: DOT / scale, at: (dot: { x: number; y: number }) => ({ x: lens.x + (dot.x - centre.x) * scale, y: lens.y + (dot.y - centre.y) * scale }) })),
 ];
 /** From the land's own colour to full ink. To orange it goes the way the sunrise does, by purple and rose, as blue and orange mixed are brown. */
 const DAWN = [[176, 138, 224], [240, 146, 156], [255, 122, 46]], BLUE = [[59, 69, 224]], LIGHT = [[223, 229, 255]];
@@ -809,17 +808,28 @@ const blend = (own: number[], way: number[][], share: number) => {
  * A ring going out through the land from where it was pressed, as if it were water: each dot swells and takes on ink as the
  * ring reaches it, less the further out it is, and is itself again. Orange from a place, blue from anywhere else; on a dark page
  * that blue would put the dots out, so there they light up instead.
+ *
+ * The dots it reaches are laid over the land one by one for as long as it takes, each seen only while it is its turn.
  */
-function ripple(plate: Element, x: number, y: number, place: boolean) {
+function ripple(plate: Element, x: number, y: number, place: boolean, skies: readonly string[]) {
   if (reducedMotion()) return;
   const reach = place ? 14 : 10, way = place ? DAWN : matchMedia("(prefers-color-scheme: dark)").matches ? LIGHT : BLUE;
-  plate.querySelectorAll("[data-land]").forEach((land, which) => DOTS[which].forEach((dot, index) => {
-    const far = Math.hypot(dot.x - x, dot.y - y), left = 1 - far / reach;
-    if (left <= 0) return;
-    // Mixed by hand and not with color-mix(), which Chrome paints black while a fill is moving.
-    const rect = land.children[index], own = getComputedStyle(rect).fill.match(/[\d.]+/g)!.map(Number).slice(0, 3);
-    rect.animate([{ offset: .35, scale: 1 + .75 * left ** .6, fill: blend(own, way, left ** .5) }], { duration: 380, delay: far * 42, easing: "ease-in-out" });
-  }));
+  plate.querySelectorAll("[data-land]").forEach((land, which) => {
+    if (land.closest("[data-hidden]")) return;
+    const { dots, size, at } = LANDS[which], ring = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    const own = new Map([...land.querySelectorAll<SVGPathElement>(":scope > path")].map((path) => [path.dataset.sky, getComputedStyle(path).fill.match(/[\d.]+/g)!.map(Number).slice(0, 3)]));
+    let last = 0;
+    dots.forEach((dot, index) => {
+      const { x: cx, y: cy } = at(dot), far = Math.hypot(cx - x, cy - y), left = 1 - far / reach, ink = own.get(skies[which][index] ?? "d");
+      if (left <= 0 || !ink) return;
+      const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect"), still = { opacity: 1, scale: 1, fill: `rgb(${ink.join(" ")})` };
+      for (const [name, value] of Object.entries({ x: dot.x - size / 2, y: dot.y - size / 2, width: size, height: size, opacity: 0 })) rect.setAttribute(name, String(value));
+      // Mixed by hand and not with color-mix(), which Chrome paints black while a fill is moving.
+      rect.animate([still, { offset: .35, opacity: 1, scale: 1 + .75 * left ** .6, fill: blend(ink, way, left ** .5) }, still], { duration: 380, delay: far * 42, easing: "ease-in-out" });
+      ring.append(rect); last = Math.max(last, far * 42 + 380);
+    });
+    land.append(ring); window.setTimeout(() => ring.remove(), last + 60);
+  });
 }
 
 /*
@@ -989,7 +999,7 @@ export function PlacesMap() {
     const sheet = plate.current, at = aimed(event);
     if (!sheet) return;
     const box = sheet.getBoundingClientRect();
-    ripple(sheet, (at ? Number(at.x) : (event.clientX - box.left) / box.width) * GRID.cols, (at ? Number(at.y) : (event.clientY - box.top) / box.height) * GRID.rows, Boolean(at));
+    ripple(sheet, (at ? Number(at.x) : (event.clientX - box.left) / box.width) * GRID.cols, (at ? Number(at.y) : (event.clientY - box.top) / box.height) * GRID.rows, Boolean(at), [sky, ...lensSkies]);
   };
   const across = ({ x, y }: { x: number; y: number }) => ({ "data-tap": "pick", "data-x": (x / GRID.cols).toFixed(4), "data-y": (y / GRID.rows).toFixed(4) });
 
@@ -1010,7 +1020,7 @@ export function PlacesMap() {
     </div>;
   };
 
-  return <div ref={root} className={s.placesMap} data-seen={seen || undefined} data-view={markers.view} data-unmeasured="">
+  return <div ref={root} className={s.placesMap} data-seen={seen || undefined} data-away={!inView || undefined} data-view={markers.view} data-unmeasured="">
     <div className={s.mapHeader}>
       <h2 className={s.mapCaption} aria-live="polite"><span key={caption}>{caption}</span></h2>
       <Glide role="group" aria-label="Map view">
@@ -1022,7 +1032,7 @@ export function PlacesMap() {
       <Tick />
       <svg viewBox={`0 0 ${GRID.cols} ${GRID.rows}`} role="img" aria-label={label}>
         <defs>{DETAILS.map((detail) => <clipPath key={detail.letter} id={`${clipId}-${detail.letter}`}><circle cx={detail.lens.x} cy={detail.lens.y} r={detail.lens.r} /></clipPath>)}</defs>
-        <Land sky={sky} />
+        <Land dots={WORLD} sky={sky} size={DOT} />
         <g className={s.visits} data-hidden={markers.view !== "visitors" || undefined} aria-hidden="true">
           {tally?.cells.map((cell, index) => <rect key={`${cell.x},${cell.y}`} x={cell.x + .08} y={cell.y + .08} width=".84" height=".84"
             style={{ "--heat": (.3 + .7 * Math.log1p(cell.count) / Math.log1p(peak)).toFixed(3), "--in": `${(index % 48) * 14}ms` } as CSSProperties} />)}
@@ -1040,7 +1050,7 @@ export function PlacesMap() {
                   {detail.meridians.map((x) => <line key={x} x1={x} x2={x} y1={detail.centre.y - detail.reach} y2={detail.centre.y + detail.reach} />)}
                   {detail.parallels.map((y) => <line key={y} x1={detail.centre.x - detail.reach} x2={detail.centre.x + detail.reach} y1={y} y2={y} strokeDasharray={`${.8 / detail.scale} ${.8 / detail.scale}`} />)}
                 </g>
-                <LensLand dots={detail.dots} sky={lensSkies[DETAILS.indexOf(detail)]} scale={detail.scale} />
+                <Land dots={detail.dots} sky={lensSkies[DETAILS.indexOf(detail)]} size={DOT / detail.scale} />
                 <g className={s.routes}><Flight k={detail.scale} active={active} flying={flying} /></g>
               </g>
             </g>

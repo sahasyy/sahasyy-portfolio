@@ -57,7 +57,6 @@
 .site main { padding-bottom: 110px; }
 .site main::before { content: ""; position: sticky; z-index: 49; top: 0; display: block; height: calc(var(--bar) + 20px); margin: calc(-1 * var(--bar)) calc((100% - var(--column)) / 2 - 24px) -20px; background: var(--paper); mask: linear-gradient(#000 calc(100% - 28px), transparent), linear-gradient(90deg, transparent, #000 24px calc(100% - 24px), transparent); mask-composite: intersect; pointer-events: none; }
 .navigation { display: flex; align-items: center; justify-content: space-between; gap: 16px; height: var(--bar); }
-.navigation nav { margin-right: -15px; }
 .brand::after, .brand > label { content: ""; position: absolute; inset: -8px 0; }
 .brand { position: relative; font: 400 31px/1.2 var(--font-dot), monospace; white-space: nowrap; }
 
@@ -93,6 +92,11 @@
 .panel { display: none; padding-top: 48px; }
 .panel:is(:target, :has(> div > :target)) { display: block; }
 .site main:has(> .panel:target, > .panel > div > :target) > .home { display: none; }   /* no deeper than a row, or every change to anything in the page would have all of it gone over again */
+/* A browser that is too old to know :has() is told which tab it is by the script. */
+@supports not selector(:has(a)) {
+  .site main > :is(.home, .panel) { display: none; }
+  .site main > [data-shown] { display: block; }
+}
 
 /*
  * The canyon at the foot of the page, a good way below the rest, and at the bottom of the window when a tab is short.
@@ -122,9 +126,9 @@
 
 @media (max-width: 860px) { .identity { --type: 19px; --gap: 28px; grid-template-columns: 372px 1fr; } }
 @media (max-width: 780px) { .identity { --type: 18px; grid-template-columns: 356px 1fr; } }
-@media (max-width: 720px) {
+@media (max-width: 720px) { .identity { --type: 17px; --gap: 24px; grid-template-columns: 336px 1fr; } }
+@media (max-width: 639px) {
   .site { --column: calc(100% - 40px); --bar: 68px; font-size: 17px; }
-  .navigation nav { margin-right: -11px; }
   .brand { font-size: 27px; }
   .last { display: none; }
   .identity { --leading: 1.68; grid-template-columns: minmax(0, 1fr); gap: 28px; padding-top: min(60px, 9svh); }
@@ -143,8 +147,15 @@
   .page { display: flex; flex-direction: column; }
   .foot { display: flex; flex-direction: column; justify-content: flex-end; min-height: 100lvh; }   /* enough of it to see the header off */
 }
+/* On a phone held sideways, all of the first tab's words and the headshot beside them are in the window. */
+@media (max-height: 480px) and (min-width: 640px) {
+  .site { --bar: 60px; }
+  .identity { padding-top: 10px; }
+}
+@media (max-height: 480px) and (max-width: 639px) { .identity { padding-top: 0; gap: 16px; } }
 @media (max-width: 379px) { .brand { font-size: 23px; } }
-@media (max-width: 359px) { .navigation { gap: 8px; } .brand { font-size: 21px; } .navigation nav { margin-right: -7px; } }
+@media (max-width: 359px) { .navigation { gap: 8px; } .brand { font-size: 21px; } }
+@media (max-width: 319px) { .navigation { gap: 4px; } .brand { font-size: 18px; } .links { gap: 16px; } }
 @media print {
   .skipLink, .topbar nav { display: none; }
   .panel, .site main > .home { display: block !important; min-height: 0; }

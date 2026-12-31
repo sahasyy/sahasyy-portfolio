@@ -11,7 +11,7 @@ import { BLANK } from "./opening-blank";
 /** How long a piece takes, how much later the next one down sets off, and how much later one that waits its turn does, in milliseconds. */
 const RISE = 900, NEXT = 110, TURN = 800;
 /** How far into the window a piece has to be to start: this much of it, or of the window if it is taller than that; and never by its first few pixels. */
-const SHARE = .3, IN = 40;
+const SHARE = .3, IN = 12;
 const FADE: Keyframe[] = [{ opacity: 0, transform: "translateY(14px)", filter: "blur(5px)" }, { opacity: 1, transform: "translateY(0)", filter: "blur(0)" }];
 
 /** While the opening covers the page (Opening.tsx), or before it has been decided on (opening-blank.ts). */
@@ -73,6 +73,7 @@ const look = () => eye ??= new IntersectionObserver((seen) => {
 
 const watch = (block: HTMLElement | null) => {
   if (!block) return;
+  document.documentElement.dataset.fades = "";
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { block.dataset.come = ""; return; }
   known.add(block); look().observe(block);
   return () => { look().unobserve(block); known.delete(block); waiting.delete(block); gone(block); };

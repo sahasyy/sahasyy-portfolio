@@ -3,7 +3,7 @@
  * line. The words alone set the height of the row and this is laid over it, so the two cannot disagree at any width.
  */
 .portrait { position: absolute; right: 0; top: var(--from); width: auto; height: calc(100% - var(--from) - var(--to)); aspect-ratio: 1; background: var(--paper); }
-@media (max-width: 720px) { .portrait { position: static; display: block; width: 100%; height: auto; } }
+@media (max-width: 639px) { .portrait { position: static; display: block; width: 100%; height: auto; } }
 .portrait g { fill-opacity: var(--much); }
 .portrait path { fill: var(--color); }
 @media screen and (prefers-color-scheme: dark) { .portrait g { fill-opacity: var(--much-lit); } .portrait path { fill: var(--color-lit); } }

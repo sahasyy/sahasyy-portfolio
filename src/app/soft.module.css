@@ -1,7 +1,11 @@
 /*
  * What comes in as it is scrolled to (soft.ts). Until then it is not seen: only where there is a script to bring it in,
  * for someone who has not asked for less motion, and not on paper. If the script never comes, it is there after a while.
+ * An older browser cannot tell beforehand whether there is a script; there the script says so itself.
  */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root[data-fades] .page [data-wave]:not([data-come]) { opacity: 0; }
+}
 @media screen and (scripting: enabled) and (prefers-reduced-motion: no-preference) {
   .page [data-wave]:not([data-come]) { opacity: 0; }
   .page:not([data-awake]) [data-wave]:not([data-come]) { animation: back 0s 8s forwards; }
